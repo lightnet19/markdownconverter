@@ -4,10 +4,11 @@ import time
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from markitdown import FileConversionException, UnsupportedFormatException
 
@@ -107,38 +108,25 @@ app.middleware("http")(rate_limit_middleware)
 # Register API routers FIRST (before static mount to avoid conflicts)
 app.include_router(convert.router, prefix="/api")
 
-# Serve frontend static files
-frontend_path = os.path.join(os.path.dirname(__file__), "..", "frontend")
-if os.path.isdir(frontend_path):
-    @app.get("/robots.txt", include_in_schema=False)
-    async def serve_robots():
-        return FileResponse(os.path.join(frontend_path, "robots.txt"), media_type="text/plain")
 
-    @app.get("/sitemap.xml", include_in_schema=False)
-    async def serve_sitemap():
-        return FileResponse(os.path.join(frontend_path, "sitemap.xml"), media_type="application/xml")
+# Unknown API routes must return a JSON 404, never the SPA fallback.
+@app.api_route(
+    "/api/{rest:path}",
+    methods=["GET", "POST", "PUT", "DELETE", "PATCH"],
+    include_in_schema=False,
+)
+async def api_not_found(rest: str):
+    return JSONResponse(
+        status_code=404,
+        content={"error": {"code": "NOT_FOUND", "message": "Endpoint not found"}},
+    )
 
-    @app.get("/llms.txt", include_in_schema=False)
-    async def serve_llms():
-        return FileResponse(os.path.join(frontend_path, "llms.txt"), media_type="text/plain")
 
-    @app.get("/ai.txt", include_in_schema=False)
-    async def serve_ai_txt():
-        return FileResponse(os.path.join(frontend_path, "ai.txt"), media_type="text/plain")
-
-    app.mount("/static", StaticFiles(directory=frontend_path), name="static")
-
-    @app.get("/")
-    async def serve_index():
-        return FileResponse(os.path.join(frontend_path, "index.html"))
-
-    @app.get("/{path:path}")
-    async def serve_frontend(path: str):
-        file_path = os.path.join(frontend_path, path)
-        if os.path.isfile(file_path):
-            return FileResponse(file_path)
-        # Fallback to index.html for SPA-like routing
-        return FileResponse(os.path.join(frontend_path, "index.html"))
+# Serve frontend last. StaticFiles rejects any path that escapes the directory,
+# and also serves robots.txt, sitemap.xml, llms.txt, ai.txt with proper MIME types.
+FRONTEND_DIR = (Path(__file__).resolve().parent.parent / "frontend").resolve()
+if FRONTEND_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
 
 
 # ---------------------------------------------------------------------------

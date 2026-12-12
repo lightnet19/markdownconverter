@@ -7,7 +7,7 @@
 | Tanggal audit | 12 Desember 2026 |
 | Lingkup | Backend (FastAPI), frontend (HTML/CSS/JS vanilla), tes, CI, Docker/Render, dokumentasi, aset SEO |
 | Versi dependensi saat pengujian | `markitdown 0.1.10`, `fastapi 0.168.0`, `starlette 1.10.0`, `pdfminer.six 20260107`, `ruff 0.17.7`, `mypy 2.4.1`, `pytest 9.2.0` (hasil `pip install -r backend/requirements-dev.txt` tanpa pin) |
-| Status dokumen | Draf rencana kerja — belum ada perubahan kode yang diterapkan |
+| Status dokumen | Fase 0 (F0-01–F0-06) diimplementasikan di cabang `claude/funny-franklin-t63u2e`; F0-07 (deploy, rotasi secret, pemeriksaan log) menunggu tindakan pemilik; Fase 1–5 belum dikerjakan |
 
 ---
 

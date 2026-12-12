@@ -9,6 +9,9 @@ from typing import Any
 
 from markitdown import MarkItDown
 
+from .security.llm_config import LLMConfig
+from .security.url_guard import SafeSession
+
 log = logging.getLogger("markitdown")
 
 _md: MarkItDown | None = None
@@ -22,7 +25,7 @@ def init_markitdown() -> MarkItDown:
         return _md
 
     log.info("Initializing MarkItDown ...")
-    kwargs: dict[str, Any] = {}
+    kwargs: dict[str, Any] = {"requests_session": SafeSession()}
 
     # Check for OCR support
     ocr_enabled = os.getenv("OCR_ENABLED", "").strip().lower() in ("1", "true", "yes")
@@ -73,22 +76,29 @@ def get_markitdown() -> MarkItDown:
     return _md
 
 
-def get_custom_markitdown(api_key: str, base_url: str = "", model: str = "gpt-4o") -> MarkItDown:
-    """Create a temporary MarkItDown instance using a user-provided LLM API Key."""
-    kwargs = {}
+def get_custom_markitdown(cfg: LLMConfig) -> MarkItDown:
+    """Create a temporary MarkItDown instance using a validated, user-provided LLM config."""
+    kwargs: dict[str, Any] = {"requests_session": SafeSession()}
     try:
+        import httpx
         from openai import OpenAI
-        if base_url:
-            llm_client = OpenAI(api_key=api_key, base_url=base_url)
-        else:
-            llm_client = OpenAI(api_key=api_key)
+
+        client_kwargs: dict[str, Any] = {
+            "api_key": cfg.api_key,
+            "timeout": 60,
+            "max_retries": 1,
+            # Never follow redirects: they could bypass the base-URL allowlist.
+            "http_client": httpx.Client(follow_redirects=False, timeout=60),
+        }
+        if cfg.base_url:
+            client_kwargs["base_url"] = cfg.base_url
         kwargs["enable_plugins"] = True
-        kwargs["llm_client"] = llm_client
-        kwargs["llm_model"] = model
-        log.info("Created custom MarkItDown instance with user API key for model: %s", model)
+        kwargs["llm_client"] = OpenAI(**client_kwargs)
+        kwargs["llm_model"] = cfg.model
+        log.info("Created custom MarkItDown instance for model: %s", cfg.model)
     except Exception as e:
-        log.warning("Failed to initialize custom MarkItDown instance: %s", e)
-        
+        log.warning("Failed to initialize custom MarkItDown instance: %s", type(e).__name__)
+
     return MarkItDown(**kwargs)
 
 

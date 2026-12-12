@@ -1,12 +1,15 @@
 import asyncio
 import io
+import os
 import zipfile
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, Header
+from fastapi import APIRouter, File, Header, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
+from markitdown import MarkItDown
 from pydantic import BaseModel
 
-from ..deps import get_markitdown, get_ocr_status, get_custom_markitdown
+from ..deps import get_custom_markitdown, get_markitdown, get_ocr_status
+from ..security.llm_config import InvalidLLMConfigError, parse_llm_config
 from ..utils import (
     MAX_FILE_SIZE,
     MAX_FILES_PER_BATCH,
@@ -18,6 +21,20 @@ from ..utils import (
 )
 
 router = APIRouter()
+
+# Limit concurrent conversions so heavy parsing cannot starve the server.
+CONVERT_SEMAPHORE = asyncio.Semaphore(int(os.getenv("CONVERT_CONCURRENCY", "2")))
+
+
+def _select_converter(api_key: str | None, base_url: str | None, model: str | None) -> MarkItDown:
+    """Return the shared converter, or a per-request one for a validated user LLM key."""
+    if not api_key:
+        return get_markitdown()
+    try:
+        cfg = parse_llm_config(api_key, base_url, model)
+    except InvalidLLMConfigError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    return get_custom_markitdown(cfg)
 
 
 # ---------------------------------------------------------------------------
@@ -38,15 +55,8 @@ async def convert_file(
             detail=f"Maximum {MAX_FILES_PER_BATCH} files per batch",
         )
 
-    if x_llm_api_key:
-        md = get_custom_markitdown(
-            api_key=x_llm_api_key,
-            base_url=x_llm_base_url or "",
-            model=x_llm_model or "gpt-4o"
-        )
-    else:
-        md = get_markitdown()
-        
+    md = _select_converter(x_llm_api_key, x_llm_base_url, x_llm_model)
+
     results: list[ConversionResult] = []
 
     for file in files:
@@ -68,7 +78,8 @@ async def convert_file(
             continue
 
         # Convert
-        result = safe_convert(md, content, filename)
+        async with CONVERT_SEMAPHORE:
+            result = await asyncio.to_thread(safe_convert, md, content, filename)
         results.append(result)
 
     return results
@@ -97,21 +108,15 @@ async def convert_url(
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
 
-    if x_llm_api_key:
-        md = get_custom_markitdown(
-            api_key=x_llm_api_key,
-            base_url=x_llm_base_url or "",
-            model=x_llm_model or "gpt-4o"
-        )
-    else:
-        md = get_markitdown()
+    md = _select_converter(x_llm_api_key, x_llm_base_url, x_llm_model)
 
     try:
         # Run convert_uri with a timeout to prevent hanging on slow URLs
-        result = await asyncio.wait_for(
-            asyncio.to_thread(md.convert_uri, url),
-            timeout=REQUEST_TIMEOUT,
-        )
+        async with CONVERT_SEMAPHORE:
+            result = await asyncio.wait_for(
+                asyncio.to_thread(md.convert_uri, url),
+                timeout=REQUEST_TIMEOUT,
+            )
         return {
             "url": url,
             "markdown": result.markdown,

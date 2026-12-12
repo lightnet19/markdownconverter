@@ -54,3 +54,7 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = ["markitdown.*", "pdfplumber.*", "pypdfium2.*"]
 ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+markers = ["network: requires outbound internet access"]
+addopts = "-m 'not network'"

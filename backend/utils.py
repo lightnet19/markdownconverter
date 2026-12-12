@@ -3,7 +3,6 @@ import logging
 import os
 import re
 from typing import TypedDict
-from urllib.parse import urlparse
 
 from markitdown import (
     FileConversionException,
@@ -11,6 +10,8 @@ from markitdown import (
     StreamInfo,
     UnsupportedFormatException,
 )
+
+from .security.url_guard import validate_public_url
 
 log = logging.getLogger("markitdown")
 
@@ -31,40 +32,11 @@ REQUEST_TIMEOUT = int(os.getenv("REQUEST_TIMEOUT", "30"))  # seconds
 
 
 # ---------------------------------------------------------------------------
-# URL validation (SSRF prevention)
+# URL validation (SSRF prevention) — see backend/security/url_guard.py
 # ---------------------------------------------------------------------------
-BLOCKED_HOSTS = (
-    "127.0.0.0/8",
-    "10.0.0.0/8",
-    "172.16.0.0/12",
-    "192.168.0.0/16",
-    "::1",
-)
-
-_INTERNAL_IP_PATTERN = re.compile(r"^(127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|::1$)")
-
-
 def validate_url(url: str) -> str:
-    """Validate and sanitize a URL. Returns the cleaned URL or raises ValueError."""
-    url = url.strip()
-    parsed = urlparse(url)
-
-    if not parsed.netloc:
-        raise ValueError("URL must have a valid host")
-
-    if parsed.scheme not in ("http", "https"):
-        raise ValueError("Only http and https URLs are allowed")
-
-    host = parsed.netloc.split(":")[0]  # strip port
-
-    # Block internal IPs
-    if _INTERNAL_IP_PATTERN.match(host):
-        raise ValueError(f"URL points to an internal/private host: {host}")
-
-    if host in ("localhost", "0.0.0.0"):
-        raise ValueError(f"URL points to localhost: {host}")
-
-    return url
+    """Validate a user-supplied URL. Returns the cleaned URL or raises ValueError."""
+    return validate_public_url(url)
 
 
 # ---------------------------------------------------------------------------

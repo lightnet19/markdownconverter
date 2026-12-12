@@ -277,7 +277,7 @@
           '<span class="file-icon">' + getFileIcon(f.name) + '</span>' +
           '<span class="file-name">' + escapeHtml(f.name) + '</span>' +
           '<span class="file-size">' + size + '</span>' +
-          '<span class="file-ext">' + ext + '</span>' +
+          '<span class="file-ext">' + escapeHtml(ext) + '</span>' +
           '<span class="file-status pending">' + I18N.t('file.status.pending') + '</span>' +
           '<button class="file-remove" title="Remove file">✕</button>' +
         '</div>'
@@ -459,7 +459,7 @@
         urlStatus.innerHTML = I18N.t('url.timeout');
       } else {
         showToast(err.message, 'error');
-        urlStatus.innerHTML = '❌ ' + err.message;
+        urlStatus.textContent = '❌ ' + err.message;
       }
     } finally {
       urlConvertBtn.disabled = false;
@@ -556,9 +556,15 @@
 
   function renderPreview(md) {
     try {
-      editorPreview.innerHTML = marked.parse(md, { breaks: true });
+      var html = marked.parse(md, { breaks: true });
+      // Sanitize: converted documents are untrusted input (SEC-04).
+      editorPreview.innerHTML = DOMPurify.sanitize(html, {
+        USE_PROFILES: { html: true },
+        FORBID_TAGS: ['style', 'form', 'input', 'button', 'iframe', 'textarea', 'select'],
+        FORBID_ATTR: ['style'],
+      });
     } catch (e) {
-      editorPreview.innerHTML = '<p style="color: var(--error)">Preview error</p>';
+      editorPreview.textContent = 'Preview error';
     }
   }
 

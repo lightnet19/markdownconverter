@@ -106,6 +106,7 @@ def test_convert_batch_too_many(client):
     assert resp.status_code == 422
 
 
+@pytest.mark.network
 def test_convert_url(client):
     resp = client.post("/api/convert/url", json={"url": "https://example.com"})
     assert resp.status_code == 200
@@ -154,6 +155,7 @@ def test_rate_limit_file(client):
     assert "Rate limit exceeded" in resp.json()["error"]
 
 
+@pytest.mark.network
 def test_rate_limit_url(client):
     from backend.app import _request_log
 
