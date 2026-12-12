@@ -6,11 +6,11 @@ from fastapi import Request, Response
 
 from .. import config
 
-# TODO(F4-08/F5-06): drop 'unsafe-inline' for styles and Google Fonts once self-hosted.
+# TODO(F5-06): drop the Google Fonts hosts once fonts are self-hosted.
 CSP = (
     "default-src 'self'; "
     "script-src 'self'; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "style-src 'self' https://fonts.googleapis.com; "
     "font-src 'self' https://fonts.gstatic.com; "
     "img-src 'self' data: blob:; "
     "connect-src 'self'; "

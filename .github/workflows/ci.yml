@@ -39,9 +39,7 @@ jobs:
       - name: Mypy
         run: mypy backend/
       - name: JavaScript syntax
-        run: |
-          node --check frontend/js/app.js
-          node --check frontend/js/i18n.js
+        run: scripts/check_js.sh
       - name: Lock files are up to date
         run: |
           pip install uv==0.13.15

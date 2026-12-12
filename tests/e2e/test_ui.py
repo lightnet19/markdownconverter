@@ -101,3 +101,125 @@ def test_history_entry_not_duplicated_when_reopened(page):
     page.click("#historyBtn")
     page.wait_for_selector(".history-item[data-index]")
     assert page.locator(".history-item[data-index]").count() == count_before
+
+
+# ---------------------------------------------------------------- Phase 4: UX / a11y / i18n
+
+
+def test_drop_zone_is_keyboard_operable(page):
+    # Register the chooser handler first and give Playwright a moment to enable dialog
+    # interception; pressing Enter immediately is racy and made this test flaky.
+    page.on(
+        "filechooser",
+        lambda fc: fc.set_files(
+            {"name": "k.html", "mimeType": "text/html", "buffer": b"<h1>K</h1>"}
+        ),
+    )
+    page.focus("#dropZone")
+    page.wait_for_timeout(300)
+    page.keyboard.press("Enter")
+    page.wait_for_selector(".file-item", timeout=5000)
+    assert "k.html" in page.inner_text(".file-item")
+
+
+def test_input_tabs_follow_arrow_keys(page):
+    page.focus("#tab-upload")
+    page.keyboard.press("ArrowRight")
+    assert page.get_attribute("#tab-url", "aria-selected") == "true"
+    assert page.get_attribute("#tab-upload", "tabindex") == "-1"
+    assert page.is_visible("#urlInput")
+
+
+def test_arabic_switches_to_rtl(page):
+    page.evaluate("localStorage.setItem('markitdown-lang', 'ar')")
+    page.reload()
+    page.wait_for_function("document.documentElement.lang === 'ar'")
+    assert page.get_attribute("html", "dir") == "rtl"
+    page.evaluate("localStorage.setItem('markitdown-lang', 'en')")
+    page.reload()
+    page.wait_for_function("document.documentElement.lang === 'en'")
+    assert page.get_attribute("html", "dir") in (None, "ltr")
+
+
+def test_external_images_are_blocked_in_preview(page):
+    requests = []
+    page.on("request", lambda r: requests.append(r.url))
+    _upload(
+        page,
+        "img.md",
+        b"# T\n\n![tracker](https://tracker.invalid/p.png)\n\n<img src='https://tracker2.invalid/x'>",
+        "text/markdown",
+    )
+    page.wait_for_selector("#editorPreview h1")
+    page.wait_for_timeout(300)
+    assert not [u for u in requests if "tracker" in u]
+    assert page.locator("#editorPreview img[src^='http']").count() == 0
+    assert page.locator("#editorPreview .blocked-image").count() >= 1
+
+
+def test_url_result_is_named_and_saved_to_history(page):
+    page.route(
+        "**/api/convert/url",
+        lambda r: r.fulfill(
+            status=200,
+            content_type="application/json",
+            body='{"markdown":"# Remote\\n\\nbody","title":"Remote Page","chars":14}',
+        ),
+    )
+    page.click("#tab-url")
+    page.fill("#urlInput", "https://example.com/article")
+    page.click("#urlConvertBtn")
+    page.wait_for_selector("#editorPreview h1")
+    assert "Remote-Page.md" in page.inner_text("#resultTabs")
+    stored = page.evaluate("JSON.parse(localStorage.getItem('markitdown-history') || '[]')")
+    assert stored and stored[0]["filename"] == "Remote-Page.md"
+
+
+def test_history_survives_quota_errors(page):
+    # Fill localStorage almost completely, then convert: the app must drop old entries instead of
+    # throwing, and still show the result.
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.evaluate(
+        """() => {
+            const filler = 'x'.repeat(200000);
+            try { for (let i = 0; i < 60; i++) localStorage.setItem('filler' + i, filler); } catch (_) {}
+        }"""
+    )
+    _upload(page, "q.html", b"<h1>Quota</h1>", "text/html")
+    page.wait_for_selector("#editorPreview h1")
+    assert errors == []
+
+
+def test_remove_buttons_disabled_while_converting(page):
+    release = []
+
+    def slow(route):
+        release.append(route)
+
+    page.route("**/api/convert/file", slow)
+    page.set_input_files(
+        "#fileInput", {"name": "s.html", "mimeType": "text/html", "buffer": b"<h1>S</h1>"}
+    )
+    page.click("#convertBtn")
+    page.wait_for_function(
+        "document.querySelector('.file-remove')?.getAttribute('aria-disabled') === 'true'"
+    )
+    page.click(".file-remove", force=True)
+    assert page.locator(".file-item").count() == 1  # not removed mid-conversion
+    for route in release:
+        route.abort()
+
+
+def test_no_serious_axe_violations(page):
+    axe_mod = pytest.importorskip("axe_playwright_python.sync_playwright")
+    _upload(page, "a.html", b"<h1>Hi</h1><p>text</p>", "text/html")
+    page.wait_for_selector("#editorPreview h1")
+    page.wait_for_timeout(1500)  # let the results fade-in finish; avoids transient contrast reads
+    result = axe_mod.Axe().run(page)
+    bad = [
+        (v["id"], v["impact"])
+        for v in result.response["violations"]
+        if v["impact"] in ("serious", "critical")
+    ]
+    assert not bad, bad

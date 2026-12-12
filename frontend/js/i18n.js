@@ -45,6 +45,118 @@ window.I18N = {
       ar: 'الحجم الإجمالي كبير جدًا (الحد الأقصى {max} ميغابايت لكل رفع). أزل بعض الملفات.',
       zh: '总大小过大（每次上传最多 {max} MB）。请减少文件。',
     },
+    'theme.toggle': {
+      en: 'Toggle dark/light theme',
+      id: 'Ganti tema gelap/terang',
+      ja: 'ダーク/ライトテーマを切り替え',
+      ar: 'تبديل السمة الداكنة/الفاتحة',
+      zh: '切换深色/浅色主题',
+    },
+    'theme.dark': {
+      en: 'dark',
+      id: 'gelap',
+      ja: 'ダーク',
+      ar: 'الداكنة',
+      zh: '深色',
+    },
+    'theme.light': {
+      en: 'light',
+      id: 'terang',
+      ja: 'ライト',
+      ar: 'الفاتحة',
+      zh: '浅色',
+    },
+    'tab.label': {
+      en: 'Input method',
+      id: 'Metode input',
+      ja: '入力方法',
+      ar: 'طريقة الإدخال',
+      zh: '输入方式',
+    },
+    'results.label': {
+      en: 'Results',
+      id: 'Hasil',
+      ja: '結果',
+      ar: 'النتائج',
+      zh: '结果',
+    },
+    'editor.stats': {
+      en: 'Chars: {chars} · Words: {words} · Lines: {lines}',
+      id: 'Karakter: {chars} · Kata: {words} · Baris: {lines}',
+      ja: '文字数: {chars} · 単語数: {words} · 行数: {lines}',
+      ar: 'الأحرف: {chars} · الكلمات: {words} · الأسطر: {lines}',
+      zh: '字符: {chars} · 词: {words} · 行: {lines}',
+    },
+    'file.remove': {
+      en: 'Remove file',
+      id: 'Hapus file',
+      ja: 'ファイルを削除',
+      ar: 'إزالة الملف',
+      zh: '移除文件',
+    },
+    'preview.error': {
+      en: 'Preview error',
+      id: 'Kesalahan pratinjau',
+      ja: 'プレビューエラー',
+      ar: 'خطأ في المعاينة',
+      zh: '预览出错',
+    },
+    'preview.blockedImage': {
+      en: 'External image blocked',
+      id: 'Gambar eksternal diblokir',
+      ja: '外部画像はブロックされました',
+      ar: 'تم حظر صورة خارجية',
+      zh: '已阻止外部图片',
+    },
+    'ocr.badge': {
+      en: 'OCR enabled on this server',
+      id: 'OCR aktif di server ini',
+      ja: 'このサーバーでOCRが有効',
+      ar: 'OCR مفعّل على هذا الخادم',
+      zh: '此服务器已启用 OCR',
+    },
+    'history.quotaFull': {
+      en: 'Browser storage is full; the oldest history entries were removed.',
+      id: 'Penyimpanan browser penuh; entri riwayat terlama dihapus.',
+      ja: 'ブラウザの保存容量が不足しているため、古い履歴を削除しました。',
+      ar: 'مساحة تخزين المتصفح ممتلئة؛ تمت إزالة أقدم عناصر السجل.',
+      zh: '浏览器存储已满，已删除最早的历史记录。',
+    },
+    'history.tooLarge': {
+      en: 'This result was too large to keep in history.',
+      id: 'Hasil ini terlalu besar untuk disimpan di riwayat.',
+      ja: 'この結果は大きすぎるため履歴に保存されていません。',
+      ar: 'هذه النتيجة كبيرة جدًا للاحتفاظ بها في السجل.',
+      zh: '此结果过大，未保存到历史记录。',
+    },
+    'error.RATE_LIMITED': {
+      en: 'Too many requests. Please wait a minute and try again.',
+      id: 'Terlalu banyak permintaan. Tunggu semenit lalu coba lagi.',
+      ja: 'リクエストが多すぎます。1分ほど待ってからもう一度お試しください。',
+      ar: 'طلبات كثيرة جدًا. يرجى الانتظار دقيقة ثم المحاولة مرة أخرى.',
+      zh: '请求过多，请等待一分钟后重试。',
+    },
+    'error.PAYLOAD_TOO_LARGE': {
+      en: 'The upload is too large.',
+      id: 'Unggahan terlalu besar.',
+      ja: 'アップロードが大きすぎます。',
+      ar: 'حجم الرفع كبير جدًا.',
+      zh: '上传内容过大。',
+    },
+    'error.NOT_IMPLEMENTED': {
+      en: 'This feature (OCR with your own API key) is not available on this server.',
+      id: 'Fitur ini (OCR dengan API key Anda sendiri) tidak tersedia di server ini.',
+      ja: 'この機能（独自APIキーによるOCR）はこのサーバーでは利用できません。',
+      ar: 'هذه الميزة (OCR بمفتاح API الخاص بك) غير متاحة على هذا الخادم.',
+      zh: '此服务器不支持该功能（使用自有 API 密钥的 OCR）。',
+    },
+    'error.INTERNAL_ERROR': {
+      en: 'Something went wrong on the server. Please try again.',
+      id: 'Terjadi kesalahan di server. Silakan coba lagi.',
+      ja: 'サーバーでエラーが発生しました。もう一度お試しください。',
+      ar: 'حدث خطأ في الخادم. يرجى المحاولة مرة أخرى.',
+      zh: '服务器出错，请重试。',
+    },
     'toast.keyCleared': {
       en: 'API key cleared',
       id: 'API key dihapus',
@@ -477,7 +589,7 @@ window.I18N = {
     const entry = this.strings[key];
     let text = entry ? (entry[this.current] || entry.en || key) : key;
     if (vars) {
-      Object.keys(vars).forEach(k => { text = text.replace('{' + k + '}', vars[k]); });
+      Object.keys(vars).forEach(k => { text = text.split('{' + k + '}').join(String(vars[k])); });
     }
     return text;
   },
@@ -503,6 +615,19 @@ window.I18N = {
         el.innerHTML = this.t(key, vars);
       }
     });
+
+    // Attribute translations
+    document.querySelectorAll('[data-i18n-title]').forEach(el => {
+      el.title = this.t(el.getAttribute('data-i18n-title'));
+    });
+    document.querySelectorAll('[data-i18n-aria-label]').forEach(el => {
+      el.setAttribute('aria-label', this.t(el.getAttribute('data-i18n-aria-label')));
+    });
+
+    // Document language and direction (Arabic is right-to-left)
+    const htmlLang = { en: 'en', id: 'id', ja: 'ja', ar: 'ar', zh: 'zh-CN' }[this.current] || 'en';
+    document.documentElement.lang = htmlLang;
+    document.documentElement.dir = this.current === 'ar' ? 'rtl' : 'ltr';
 
     // Update language selector
     const sel = document.getElementById('langSelector');

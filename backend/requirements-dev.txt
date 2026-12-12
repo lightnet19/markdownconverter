@@ -78,6 +78,10 @@ ast-serialize==0.13.1 \
     --hash=sha256:f8b17e2921e56621bcb46792bd3e0b82ca3b85de78d5936e7b8174ba1758b0aa \
     --hash=sha256:fb8021f4dc3296de18737e3b8b34994411da725374d74a0b9eb32a738f2a23d0
     # via mypy
+axe-playwright-python==0.1.10 \
+    --hash=sha256:be9f860ad03b6568399f42123e798549f28ae771f1d64b0cab274c7f124d31f4 \
+    --hash=sha256:f72b928a98a292e9ca5d21b0838184d1c6f26733e96b5b84e8ac3073a2c2d5e1
+    # via -r requirements-dev.in
 azure-ai-contentunderstanding==1.2.0b3 \
     --hash=sha256:788390c8e852e0213d175d8b98514d7d3863e4e29f53a35c8a19d23a5a4a0a77 \
     --hash=sha256:a2554333b39d68d523f6ad165215232026f605c9fb77eedb5e136b87187657a8
@@ -1874,7 +1878,9 @@ playwright==1.66.0 \
     --hash=sha256:a4e42c37b75ba20e0944d1256b80a6e7157a409aa7bd6d9c43c82d7d8c9e255c \
     --hash=sha256:b54c2f7908be95aa443ff74fd1c0f842ca87b0bef008652c339e5ae27e48bf9d \
     --hash=sha256:fcc49836e79b31e96d8b91e7bd4059d56f74e16640a146f818a10e623a1185ee
-    # via -r requirements-dev.in
+    # via
+    #   -r requirements-dev.in
+    #   axe-playwright-python
 pluggy==1.7.0 \
     --hash=sha256:7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec \
     --hash=sha256:d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8

@@ -43,7 +43,7 @@
   <script src="/vendor/marked.umd.js" defer></script>
   <script src="/vendor/purify.min.js" defer></script>
   <script src="/js/i18n.js" defer></script>
-  <script src="/js/app.js" defer></script>
+  <script type="module" src="/js/app.js"></script>
 </head>
 <body>
   <!-- Ambient background glow elements -->
@@ -68,12 +68,12 @@
           <option value="ar">🇸🇦 AR</option>
           <option value="zh">🇨🇳 ZH</option>
         </select>
-        <button class="theme-toggle" id="themeToggle" title="Toggle theme" aria-label="Toggle dark/light theme">🌙</button>
+        <button class="theme-toggle" id="themeToggle" type="button" data-i18n-title="theme.toggle" data-i18n-aria-label="theme.toggle" title="Toggle theme" aria-label="Toggle dark/light theme">🌙</button>
       </div>
     </div>
   </header>
 
-  <div class="app-container">
+  <main class="app-container" id="main">
     <!-- Hero Section -->
     <section class="hero-section">
       <h1 class="hero-title" data-i18n="hero.title">Transform Documents to Markdown. <span class="gradient-text">Instantly.</span></h1>
@@ -89,18 +89,18 @@
     <!-- Input Section -->
     <section class="input-section">
       <!-- Input mode tabs -->
-      <div class="input-tabs" role="tablist">
-        <button class="input-tab active" data-tab="upload" role="tab" aria-selected="true" data-i18n="tab.file">📁 File</button>
-        <button class="input-tab" data-tab="url" role="tab" aria-selected="false" data-i18n="tab.url">🔗 URL</button>
+      <div class="input-tabs" role="tablist" data-i18n-aria-label="tab.label" aria-label="Input method">
+        <button class="input-tab active" id="tab-upload" data-tab="upload" role="tab" aria-selected="true" aria-controls="panel-upload" tabindex="0" data-i18n="tab.file">📁 File</button>
+        <button class="input-tab" id="tab-url" data-tab="url" role="tab" aria-selected="false" aria-controls="panel-url" tabindex="-1" data-i18n="tab.url">🔗 URL</button>
       </div>
 
       <!-- Upload panel -->
-      <div class="input-panel active" id="panel-upload">
-        <div class="drop-zone" id="dropZone">
+      <div class="input-panel active" id="panel-upload" role="tabpanel" aria-labelledby="tab-upload">
+        <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-describedby="dropHint">
           <div class="drop-zone-content">
             <div class="drop-zone-icon">📂</div>
             <p class="drop-zone-text" data-i18n="dropzone.text">Drop files here or <strong>click to browse</strong></p>
-            <p class="drop-zone-hint" data-i18n="dropzone.hint">
+            <p class="drop-zone-hint" id="dropHint" data-i18n="dropzone.hint">
               Supported: PDF, DOCX, PPTX, XLSX, HTML, CSV, EPUB, images, audio, ZIP &amp; more<br />
               Max: 50MB per file &middot; 10 files per batch
             </p>
@@ -114,13 +114,13 @@
       </div>
 
       <!-- URL panel -->
-      <div class="input-panel" id="panel-url">
+      <div class="input-panel" id="panel-url" role="tabpanel" aria-labelledby="tab-url">
         <div class="url-input-group">
-          <input type="url" class="url-input" id="urlInput"
+          <input type="url" class="url-input" id="urlInput" data-i18n-aria-label="tab.url" aria-label="URL"
                  data-i18n="url.placeholder" placeholder="https://example.com/article" />
           <button class="btn btn-primary" id="urlConvertBtn" data-i18n="btn.convert">Convert</button>
         </div>
-        <div class="url-status" id="urlStatus" hidden></div>
+        <div class="url-status" id="urlStatus" role="status" aria-live="polite" hidden></div>
       </div>
 
       <!-- Advanced Options Accordion -->
@@ -164,7 +164,7 @@
       </div>
 
       <!-- Loading indicator -->
-      <div class="loading-overlay" id="loadingOverlay" hidden>
+      <div class="loading-overlay" id="loadingOverlay" role="status" hidden>
         <div class="spinner"></div>
         <p id="loadingText" data-i18n="loading.title">Converting…</p>
       </div>
@@ -173,7 +173,7 @@
     <!-- Results Section -->
     <section class="results-section" id="resultsSection">
       <!-- Result tabs -->
-      <div class="result-tabs" id="resultTabs" role="tablist"></div>
+      <div class="result-tabs" id="resultTabs" role="tablist" data-i18n-aria-label="results.label" aria-label="Results"></div>
 
       <!-- Toolbar -->
       <div class="toolbar">
@@ -181,7 +181,7 @@
         <button class="toolbar-btn" id="downloadBtn" title="Download" data-i18n="toolbar.download">💾 Download</button>
         <button class="toolbar-btn" id="downloadAllBtn" title="Download ZIP" data-i18n="toolbar.downloadAll" hidden>📦 Download All</button>
         <button class="toolbar-btn toolbar-btn-danger" id="clearBtn" title="Clear" data-i18n="toolbar.clear">🗑️ Clear</button>
-        <button class="toolbar-btn" id="historyBtn" title="History" data-i18n="toolbar.history">🕐 History</button>
+        <button class="toolbar-btn" id="historyBtn" title="History" aria-expanded="false" aria-controls="historyPanel" data-i18n="toolbar.history">🕐 History</button>
         <label class="toolbar-toggle">
           <input type="checkbox" id="wordWrapToggle" checked />
           <span data-i18n="toolbar.wordWrap">Word Wrap</span>
@@ -199,20 +199,20 @@
       <!-- Split editor -->
       <div class="editor-split">
         <div class="editor-pane editor-left">
-          <div class="pane-label" data-i18n="editor.markdown">Markdown</div>
-          <textarea class="editor-textarea" id="editorTextarea" spellcheck="false"
+          <div class="pane-label" id="markdownLabel" data-i18n="editor.markdown">Markdown</div>
+          <textarea class="editor-textarea" id="editorTextarea" spellcheck="false" dir="auto" aria-labelledby="markdownLabel"
                     placeholder="Converted Markdown will appear here…"></textarea>
-          <div id="editorStats" class="editor-stats"></div>
+          <div id="editorStats" class="editor-stats" dir="ltr"></div>
         </div>
         <div class="editor-pane editor-right">
-          <div class="pane-label" data-i18n="editor.preview">Preview</div>
-          <div class="editor-preview" id="editorPreview"></div>
+          <div class="pane-label" id="previewLabel" data-i18n="editor.preview">Preview</div>
+          <div class="editor-preview" id="editorPreview" dir="auto" role="region" aria-labelledby="previewLabel"></div>
         </div>
       </div>
     </section>
 
     <!-- Toast notification container -->
-    <div class="toast-container" id="toastContainer"></div>
+    <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="false"></div>
 
     <!-- Static content for SEO & AI crawlers — also visible to users as "About" section -->
     <section class="seo-content" aria-label="About Markdown Converter">
@@ -270,7 +270,7 @@
     <footer class="app-footer">
       <p>Made with love by <a href="https://alfajri.my.id/" target="_blank" rel="noopener noreferrer">alfajri</a></p>
     </footer>
-  </div>
+  </main>
 
   <!-- JSON-LD Structured Data for SEO & AI Crawlers -->
   <!-- WebApplication Schema -->

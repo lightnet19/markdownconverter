@@ -33,10 +33,17 @@ def test_every_i18n_key_has_all_languages():
 def test_all_referenced_keys_are_defined():
     blocks = _i18n_blocks()
     html = (FRONTEND / "index.html").read_text(encoding="utf-8")
-    js = (FRONTEND / "js" / "app.js").read_text(encoding="utf-8")
-    used = set(re.findall(r'data-i18n="([\w.]+)"', html)) | set(
-        re.findall(r"I18N\.t\('([\w.]+)'", js)
-    )
+    used = set(re.findall(r'data-i18n(?:-title|-aria-label)?="([\w.]+)"', html))
+    for path in (FRONTEND / "js").glob("*.js"):
+        if path.name != "i18n.js":
+            used |= set(re.findall(r"I18N\.t\('([\w.]+)'\s*[,)]", path.read_text(encoding="utf-8")))
+    # keys built dynamically: 'error.' + code
+    used |= {
+        "error.RATE_LIMITED",
+        "error.PAYLOAD_TOO_LARGE",
+        "error.NOT_IMPLEMENTED",
+        "error.INTERNAL_ERROR",
+    }
     undefined = sorted(k for k in used if k not in blocks)
     assert not undefined, f"keys used but not defined: {undefined}"
 
@@ -58,9 +65,15 @@ def test_vendored_libraries_match_recorded_hashes():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
-@pytest.mark.parametrize("name", ["app.js", "i18n.js"])
-def test_js_syntax(name):
-    result = subprocess.run(
-        ["node", "--check", str(FRONTEND / "js" / name)], capture_output=True, text=True
-    )
-    assert result.returncode == 0, result.stderr
+def test_js_syntax():
+    script = FRONTEND.parent / "scripts" / "check_js.sh"
+    result = subprocess.run(["bash", str(script)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_no_inline_style_attributes_in_markup_or_templates():
+    """CSP forbids inline style attributes (style-src has no 'unsafe-inline')."""
+    html = (FRONTEND / "index.html").read_text(encoding="utf-8")
+    assert not re.search(r"\sstyle=", html)
+    for path in (FRONTEND / "js").glob("*.js"):
+        assert not re.search(r"style=\\?[\"']", path.read_text(encoding="utf-8")), path.name
