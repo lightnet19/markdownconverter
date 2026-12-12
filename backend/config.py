@@ -2,6 +2,8 @@
 
 import os
 
+from . import __version__
+
 
 def _bool(name: str, default: bool) -> bool:
     raw = os.getenv(name)
@@ -14,7 +16,7 @@ def _list(name: str, default: str) -> list[str]:
     return [v.strip() for v in os.getenv(name, default).split(",") if v.strip()]
 
 
-APP_VERSION = "0.1.1"
+APP_VERSION = __version__  # single source of truth: backend/__init__.py
 
 # Comma-separated list of origins allowed for cross-origin API calls.
 # Same-origin requests (the bundled frontend) do not need CORS at all.

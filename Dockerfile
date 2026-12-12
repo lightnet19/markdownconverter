@@ -15,8 +15,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Set --build-arg INSTALL_OCR=true to include the optional OCR / user-LLM-key dependencies.
 ARG INSTALL_OCR=false
 COPY backend/requirements.txt backend/requirements-ocr.txt ./
-RUN pip install --user --no-cache-dir -r requirements.txt \
-    && if [ "$INSTALL_OCR" = "true" ]; then pip install --user --no-cache-dir -r requirements-ocr.txt; fi
+# Hash-verified install of the locked dependency set.
+RUN pip install --user --no-cache-dir --require-hashes -r requirements.txt \
+    && if [ "$INSTALL_OCR" = "true" ]; then pip install --user --no-cache-dir --require-hashes -r requirements-ocr.txt; fi
 
 # --- Runtime stage ---
 FROM python:3.12-slim

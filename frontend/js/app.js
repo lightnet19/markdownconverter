@@ -208,7 +208,7 @@
         if (!entry) return;
         state.results = [entry];
         state.activeResultIdx = 0;
-        renderResults();
+        renderResults(false);
         historyPanel.hidden = true;
         if (entry.markdown) {
           editorTextarea.value = entry.markdown;
@@ -532,7 +532,8 @@
   }
 
   // ---- Render results ----
-  function renderResults() {
+  // `save` is false when re-opening an entry from history (must not create a duplicate).
+  function renderResults(save) {
     resultsSection.classList.add('show');
     // Force reflow/layout so transition is recognized by browser
     resultsSection.offsetHeight;
@@ -540,7 +541,7 @@
     renderResultTabs();
     showResult(0);
     updateFileStatuses();
-    saveResultsToHistory();
+    if (save !== false) saveResultsToHistory();
     // Show "Download All" button only when 2+ results
     downloadAllBtn.hidden = state.results.length < 2;
   }

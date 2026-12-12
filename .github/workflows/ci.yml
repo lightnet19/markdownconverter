@@ -1,0 +1,121 @@
+# ===================================================================
+# CI — Markdown Converter
+# Jobs: lint, test (coverage), security, docker (build + smoke), e2e (browser)
+# ===================================================================
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - name: Install dependencies (locked, hash-verified)
+        run: pip install --require-hashes -r backend/requirements-dev.txt
+      - name: Ruff format
+        run: ruff format --check backend/ tests/
+      - name: Ruff lint
+        run: ruff check backend/ tests/
+      - name: Mypy
+        run: mypy backend/
+      - name: JavaScript syntax
+        run: |
+          node --check frontend/js/app.js
+          node --check frontend/js/i18n.js
+      - name: Lock files are up to date
+        run: |
+          pip install uv==0.13.15
+          scripts/compile_requirements.sh
+          git diff --exit-code -- backend/requirements.txt backend/requirements-dev.txt backend/requirements-ocr.txt
+
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - name: Install dependencies (locked, hash-verified)
+        run: pip install --require-hashes -r backend/requirements-dev.txt
+      - name: Run tests with coverage (fails under 85%)
+        run: python -m pytest tests/ -v --tb=short --cov=backend --cov-report=term-missing --cov-report=xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install --require-hashes -r backend/requirements-dev.txt
+      - name: Bandit (static security analysis)
+        run: bandit -r backend -ll
+      - name: pip-audit (known vulnerabilities in locked dependencies)
+        run: pip-audit -r backend/requirements.txt --no-deps --disable-pip
+
+  docker:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t markdownconverter:ci .
+      - name: Run container
+        run: |
+          docker run -d --name app -p 8000:8000 markdownconverter:ci
+          for i in $(seq 1 60); do
+            curl -fs http://127.0.0.1:8000/api/health && break
+            sleep 1
+          done
+      - name: Security smoke test
+        run: scripts/smoke_security.sh http://127.0.0.1:8000
+      - name: Runs as non-root
+        run: test "$(docker exec app id -u)" != "0"
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs app
+
+  e2e:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install --require-hashes -r backend/requirements-dev.txt
+      - name: Install Chromium
+        run: playwright install --with-deps chromium
+      - name: Browser tests
+        run: python -m pytest tests/e2e -m e2e -v --tb=short

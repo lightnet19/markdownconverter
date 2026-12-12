@@ -1,0 +1,11 @@
+# Direct runtime dependencies. Edit this file, then regenerate the lock:
+#   scripts/compile_requirements.sh
+# `[all]` keeps parity with the advertised formats (incl. audio, which sends audio to Google's
+# speech API — see docs/AUDIT_DAN_RENCANA_PERBAIKAN.md DOC-01 before changing).
+markitdown[all]==0.1.10
+fastapi>=0.115,<1
+uvicorn[standard]>=0.32,<1
+python-multipart>=0.0.18
+pdfplumber>=0.11
+pypdfium2>=4.30
+pebble>=5.1,<6
