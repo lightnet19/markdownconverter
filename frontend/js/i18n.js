@@ -38,6 +38,13 @@ window.I18N = {
       ar: 'مسح المفتاح المحفوظ',
       zh: '清除已保存的密钥',
     },
+    'toast.requestTooLarge': {
+      en: 'Total size too large (max {max} MB per upload). Remove some files.',
+      id: 'Ukuran total terlalu besar (maks {max} MB per unggahan). Kurangi jumlah file.',
+      ja: '合計サイズが大きすぎます（1回あたり最大 {max} MB）。ファイルを減らしてください。',
+      ar: 'الحجم الإجمالي كبير جدًا (الحد الأقصى {max} ميغابايت لكل رفع). أزل بعض الملفات.',
+      zh: '总大小过大（每次上传最多 {max} MB）。请减少文件。',
+    },
     'toast.keyCleared': {
       en: 'API key cleared',
       id: 'API key dihapus',

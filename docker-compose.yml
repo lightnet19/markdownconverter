@@ -1,6 +1,9 @@
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        INSTALL_OCR: "false"
     ports:
       - "8000:8000"
     volumes:
@@ -16,6 +19,10 @@ services:
       - RATE_LIMIT_FILE=30
       - RATE_LIMIT_URL=10
       - RATE_LIMIT_ZIP=20
+      - CONVERT_WORKERS=2
+      - CONVERT_TIMEOUT=60
+      - MAX_REQUEST_BYTES=62914560
+      - TRUSTED_PROXY_HOPS=0
       # OCR Configuration (Requires API key and models)
       - OCR_ENABLED=false
       - LLM_API_KEY=

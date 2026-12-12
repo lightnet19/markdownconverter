@@ -1,8 +1,12 @@
 """Shared fixtures. Tests must not need outbound network access."""
 
+import os
 import socket
 
 import pytest
+
+# Default tests to in-process conversion so monkeypatching works; process mode has its own tests.
+os.environ.setdefault("CONVERT_MODE", "thread")
 
 _REAL_GETADDRINFO = socket.getaddrinfo
 FAKE_PUBLIC_HOSTS = {"example.com", "example.org", "files.example.com", "api.openai.com"}

@@ -8,10 +8,12 @@ from typing import TypedDict
 from markitdown import (
     FileConversionException,
     MarkItDown,
+    ResourceLimitExceeded,
     StreamInfo,
     UnsupportedFormatException,
 )
 
+from . import config
 from .security.url_guard import validate_public_url
 
 log = logging.getLogger("markitdown")
@@ -27,8 +29,8 @@ class ConversionResult(TypedDict):
 # ---------------------------------------------------------------------------
 # Configuration (from environment variables)
 # ---------------------------------------------------------------------------
-MAX_FILE_SIZE = int(os.getenv("MAX_FILE_SIZE", str(50 * 1024 * 1024)))  # 50 MB
-MAX_FILES_PER_BATCH = int(os.getenv("MAX_FILES_PER_BATCH", "10"))
+MAX_FILE_SIZE = config.MAX_FILE_SIZE
+MAX_FILES_PER_BATCH = config.MAX_FILES_PER_BATCH
 REQUEST_TIMEOUT = int(os.getenv("REQUEST_TIMEOUT", "30"))  # seconds
 
 
@@ -108,7 +110,7 @@ def _pdf_fallback_pdfplumber(file_bytes: bytes, filename: str) -> str | None:
             if title:
                 lines.append(f"# {title}\n")
 
-            for page_num, page in enumerate(pdf.pages, 1):
+            for page_num, page in enumerate(pdf.pages[: config.MAX_PDF_PAGES], 1):
                 text = page.extract_text()
                 if text and text.strip():
                     lines.append(f"\n<!-- Page {page_num} -->\n")
@@ -146,13 +148,20 @@ def _pdf_fallback_pypdfium2(file_bytes: bytes, filename: str) -> str | None:
 
         lines: list[str] = []
         doc = pdfium.PdfDocument(io.BytesIO(file_bytes))
-        for page_num in range(len(doc)):
-            page = doc[page_num]
-            text_page = page.get_textpage()
-            text = text_page.get_text_range()
-            if text and text.strip():
-                lines.append(f"\n<!-- Page {page_num + 1} -->\n")
-                lines.append(text.strip())
+        try:
+            for page_num in range(min(len(doc), config.MAX_PDF_PAGES)):
+                page = doc[page_num]
+                text_page = page.get_textpage()
+                try:
+                    text = text_page.get_text_range()
+                finally:
+                    text_page.close()
+                    page.close()
+                if text and text.strip():
+                    lines.append(f"\n<!-- Page {page_num + 1} -->\n")
+                    lines.append(text.strip())
+        finally:
+            doc.close()
 
         result = "\n".join(lines).strip()
         if result:
@@ -230,6 +239,19 @@ def safe_convert(
             "title": None,
             "error": f"Unsupported format: '{ext or 'unknown'}'",
         }
+
+    except ResourceLimitExceeded as e:
+        # Deliberate safety limit (huge/zip-bomb-like input): never retry with other parsers.
+        log.warning("Resource limit hit for '%s': %s", safe_name, e)
+        return {
+            "filename": safe_name,
+            "markdown": None,
+            "title": None,
+            "error": "File is too large or complex to convert safely.",
+        }
+
+    except MemoryError:
+        raise
 
     except (FileConversionException, Exception) as primary_error:
         primary_msg = str(primary_error)

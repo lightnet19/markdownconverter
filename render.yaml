@@ -46,3 +46,13 @@ services:
       # Set to "true" once HTTPS is confirmed for the domain.
       - key: ENABLE_HSTS
         value: "false"
+      # Render terminates TLS in one proxy hop; needed so each visitor gets their own rate limit.
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+      # Each worker process uses ~170 MB RAM; keep at 1 on small plans.
+      - key: CONVERT_WORKERS
+        value: "1"
+      - key: CONVERT_TIMEOUT
+        value: "60"
+      - key: MAX_REQUEST_BYTES
+        value: "62914560"

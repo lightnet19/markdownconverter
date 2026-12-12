@@ -5,8 +5,10 @@
 (function () {
   'use strict';
 
-  const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
-  const MAX_FILES = 10;
+  // Defaults; replaced by the server's real limits from /api/info.
+  let MAX_FILE_SIZE = 50 * 1024 * 1024;
+  let MAX_FILES = 10;
+  let MAX_REQUEST_BYTES = 60 * 1024 * 1024;
   const MAX_HISTORY = 20;
 
   const state = {
@@ -105,6 +107,19 @@
     });
   }
   initLlmSettings();
+
+  // ---- Server limits ----
+  async function loadServerLimits() {
+    try {
+      var data = await (await fetch('/api/info')).json();
+      if (data.limits) {
+        MAX_FILE_SIZE = data.limits.max_file_size || MAX_FILE_SIZE;
+        MAX_FILES = data.limits.max_files_per_batch || MAX_FILES;
+        MAX_REQUEST_BYTES = data.limits.max_request_bytes || MAX_REQUEST_BYTES;
+      }
+    } catch (_) { /* keep defaults */ }
+  }
+  loadServerLimits();
 
   // ---- OCR Status Check ----
   async function checkOcrStatus() {
@@ -270,6 +285,12 @@
       showToast(errors.join('\n'), 'error');
     }
     if (!valid.length) return;
+
+    var totalSize = valid.reduce(function (sum, f) { return sum + f.size; }, 0);
+    if (totalSize > MAX_REQUEST_BYTES * 0.95) {
+      showToast(I18N.t('toast.requestTooLarge', { max: Math.floor(MAX_REQUEST_BYTES / (1024 * 1024)) }), 'error');
+      return;
+    }
 
     state.files = valid;
     state.results = [];

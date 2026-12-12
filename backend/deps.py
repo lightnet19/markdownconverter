@@ -3,12 +3,18 @@ Dependency resolution: MarkItDown singleton accessible by all modules.
 Also handles optional OCR plugin initialization via LLM vision.
 """
 
+import hashlib
+import importlib.util
 import logging
 import os
+import threading
+import time
+from collections import OrderedDict
 from typing import Any
 
-from markitdown import MarkItDown
+from markitdown import ArchiveLimits, MarkItDown, PdfLimits
 
+from . import config
 from .security.llm_config import LLMConfig
 from .security.url_guard import SafeSession
 
@@ -19,13 +25,26 @@ _ocr_enabled: bool = False
 _ocr_model: str | None = None
 
 
+def _limits() -> dict[str, Any]:
+    """Explicit resource limits for archive/PDF parsing."""
+    return {
+        "archive_limits": ArchiveLimits(max_member_bytes=16 << 20, max_total_bytes=64 << 20),
+        "pdf_limits": PdfLimits(max_input_bytes=config.MAX_FILE_SIZE, max_total_chars=2_000_000),
+    }
+
+
+def ocr_available() -> bool:
+    """True when the optional OCR dependencies are installed."""
+    return importlib.util.find_spec("openai") is not None
+
+
 def init_markitdown() -> MarkItDown:
     global _md, _ocr_enabled, _ocr_model
     if _md is not None:
         return _md
 
     log.info("Initializing MarkItDown ...")
-    kwargs: dict[str, Any] = {"requests_session": SafeSession()}
+    kwargs: dict[str, Any] = {"requests_session": SafeSession(), **_limits()}
 
     # Check for OCR support
     ocr_enabled = os.getenv("OCR_ENABLED", "").strip().lower() in ("1", "true", "yes")
@@ -72,13 +91,26 @@ def init_markitdown() -> MarkItDown:
 
 
 def get_markitdown() -> MarkItDown:
-    assert _md is not None, "MarkItDown not initialized — call init_markitdown() first"
-    return _md
+    return _md if _md is not None else init_markitdown()
+
+
+_custom_cache: OrderedDict[str, tuple[float, MarkItDown]] = OrderedDict()
+_custom_lock = threading.Lock()
+_CUSTOM_CACHE_SIZE = 16
+_CUSTOM_CACHE_TTL = 600  # seconds
 
 
 def get_custom_markitdown(cfg: LLMConfig) -> MarkItDown:
-    """Create a temporary MarkItDown instance using a validated, user-provided LLM config."""
-    kwargs: dict[str, Any] = {"requests_session": SafeSession()}
+    """MarkItDown bound to a validated user LLM config. Cached briefly per (key, url, model)."""
+    cache_key = hashlib.sha256(f"{cfg.api_key}\0{cfg.base_url}\0{cfg.model}".encode()).hexdigest()
+    now = time.monotonic()
+    with _custom_lock:
+        hit = _custom_cache.get(cache_key)
+        if hit and now - hit[0] < _CUSTOM_CACHE_TTL:
+            _custom_cache.move_to_end(cache_key)
+            return hit[1]
+
+    kwargs: dict[str, Any] = {"requests_session": SafeSession(), **_limits()}
     try:
         import httpx
         from openai import OpenAI
@@ -99,7 +131,12 @@ def get_custom_markitdown(cfg: LLMConfig) -> MarkItDown:
     except Exception as e:
         log.warning("Failed to initialize custom MarkItDown instance: %s", type(e).__name__)
 
-    return MarkItDown(**kwargs)
+    md = MarkItDown(**kwargs)
+    with _custom_lock:
+        _custom_cache[cache_key] = (now, md)
+        while len(_custom_cache) > _CUSTOM_CACHE_SIZE:
+            _custom_cache.popitem(last=False)
+    return md
 
 
 def get_ocr_status() -> dict:
