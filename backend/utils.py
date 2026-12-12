@@ -2,6 +2,7 @@ import io
 import logging
 import os
 import re
+import unicodedata
 from typing import TypedDict
 
 from markitdown import (
@@ -42,15 +43,15 @@ def validate_url(url: str) -> str:
 # ---------------------------------------------------------------------------
 # Filename sanitisation
 # ---------------------------------------------------------------------------
-def sanitize_filename(filename: str) -> str:
-    """Remove path separators and dangerous characters from a filename."""
-    # Normalise Windows backslash separators to forward slash first,
-    # so os.path.basename works correctly even on Linux.
-    name = filename.replace("\\", "/")
+def sanitize_filename(filename: str, max_len: int = 200) -> str:
+    """Strip path components, control/format characters and dot-only names."""
+    # Normalise Windows separators first so basename works on Linux too.
+    name = unicodedata.normalize("NFKC", filename).replace("\\", "/")
     name = os.path.basename(name)
-    # Strip null bytes and other dangerous chars
-    name = re.sub(r"[\x00-\x1f<>:\"/\\|?*]", "", name)
-    return name if name else "unnamed_file"
+    # Drop control (Cc) and format (Cf, e.g. RTL override) characters.
+    name = "".join(ch for ch in name if unicodedata.category(ch) not in ("Cc", "Cf"))
+    name = re.sub(r'[<>:"/\\|?*]', "", name).strip().strip(".")
+    return name[:max_len] or "unnamed_file"
 
 
 # ---------------------------------------------------------------------------
@@ -255,7 +256,7 @@ def safe_convert(
                     "error": (
                         "PDF conversion failed. The file may be encrypted, corrupted, "
                         "or image-only (scanned PDF without a text layer). "
-                        f"Details: {primary_msg}"
+                        "See server logs for details."
                     ),
                 }
 
@@ -264,5 +265,5 @@ def safe_convert(
             "filename": safe_name,
             "markdown": None,
             "title": None,
-            "error": f"Conversion failed: {primary_msg}",
+            "error": "Conversion failed. The file may be corrupted or malformed.",
         }

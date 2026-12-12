@@ -135,7 +135,7 @@
           </p>
           <div class="form-group">
             <label for="llmApiKey" data-i18n="advanced.apiKey">LLM API Key (Required for OCR)</label>
-            <input type="password" id="llmApiKey" placeholder="sk-..." />
+            <input type="password" id="llmApiKey" placeholder="sk-..." autocomplete="off" spellcheck="false" />
           </div>
           <div class="form-group">
             <label for="llmBaseUrl" data-i18n="advanced.baseUrl">Base URL (Optional)</label>
@@ -144,6 +144,13 @@
           <div class="form-group">
             <label for="llmModel" data-i18n="advanced.modelName">Model Name</label>
             <input type="text" id="llmModel" placeholder="gpt-4o" value="gpt-4o" />
+          </div>
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="llmRemember" />
+              <span data-i18n="advanced.remember">Remember on this device</span>
+            </label>
+            <button type="button" class="btn-secondary" id="llmClear" data-i18n="advanced.clearKey">Clear saved key</button>
           </div>
         </div>
       </div>

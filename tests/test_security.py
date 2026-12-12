@@ -183,3 +183,117 @@ def test_health_responsive_during_conversion(client):
     status, elapsed = asyncio.run(run())
     assert status == 200
     assert elapsed < 0.5
+
+
+# ---- Phase 1 ----
+
+
+def test_cors_evil_origin_not_allowed(client):
+    resp = client.options(
+        "/api/convert/file",
+        headers={"Origin": "https://evil.com", "Access-Control-Request-Method": "POST"},
+    )
+    assert "access-control-allow-origin" not in resp.headers
+    assert "access-control-allow-credentials" not in resp.headers
+
+
+def test_cors_allowed_origin(client):
+    resp = client.options(
+        "/api/convert/file",
+        headers={"Origin": "https://markitdown.my.id", "Access-Control-Request-Method": "POST"},
+    )
+    assert resp.headers["access-control-allow-origin"] == "https://markitdown.my.id"
+
+
+def test_security_headers_present(client):
+    resp = client.get("/")
+    h = resp.headers
+    assert h["x-content-type-options"] == "nosniff"
+    assert "frame-ancestors 'none'" in (
+        h.get("content-security-policy") or h["content-security-policy-report-only"]
+    )
+    assert h["referrer-policy"]
+    assert h["x-request-id"]
+
+
+def test_docs_disabled_by_default(client):
+    assert client.get("/docs").status_code == 404
+    assert client.get("/openapi.json").status_code == 404
+
+
+def test_health_is_minimal_and_info_has_no_internals(client):
+    assert client.get("/api/health").json() == {"status": "ok"}
+    info = client.get("/api/info").json()
+    assert "converters" not in info
+    assert info["limits"]["max_files_per_batch"] >= 1
+
+
+def test_error_schema_unified(client):
+    resp = client.post("/api/convert/url", json={})
+    assert resp.status_code == 422
+    err = resp.json()["error"]
+    assert err["code"] == "VALIDATION_ERROR"
+    assert err["request_id"] and err["request_id"] != "-"
+    resp = client.post("/api/convert/url", json={"url": "http://127.0.0.1/"})
+    assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_url_fetch_error_does_not_leak_details(client, monkeypatch, fake_dns):
+    import socket
+
+    from backend.security import url_guard
+
+    # Passes validation (public IP) but the connection then fails.
+    monkeypatch.setattr(
+        url_guard.requests.Session,
+        "request",
+        lambda *a, **k: (_ for _ in ()).throw(OSError("secret-internal-host:1234 refused")),
+    )
+    resp = client.post("/api/convert/url", json={"url": "https://example.com/"})
+    body = resp.json()
+    assert body["error"] == "Could not fetch or convert this URL"
+    assert "secret-internal-host" not in resp.text
+    assert socket  # keep import used
+
+
+def test_response_size_limit():
+    import requests
+
+    from backend.security.url_guard import ResponseTooLargeError, _limit_response
+
+    r = requests.Response()
+    r._content_consumed = True
+    r.headers["Content-Length"] = str(50 * 1024 * 1024)
+    with pytest.raises(ResponseTooLargeError):
+        _limit_response(r, 1024)
+
+    r2 = requests.Response()
+    r2._content_consumed = True
+    r2.iter_content = lambda chunk_size=1, decode_unicode=False: iter([b"x" * 600, b"x" * 600])  # type: ignore[method-assign]
+    wrapped = _limit_response(r2, 1000)
+    with pytest.raises(ResponseTooLargeError):
+        list(wrapped.iter_content(chunk_size=600))
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("..", "unnamed_file"),
+        (".", "unnamed_file"),
+        ("", "unnamed_file"),
+        ("a\u202egpj.exe", "agpj.exe"),
+        ("../../etc/passwd", "passwd"),
+        ("C:\\Windows\\system32", "system32"),
+        ("report.pdf", "report.pdf"),
+    ],
+)
+def test_sanitize_filename_hardened(raw, expected):
+    from backend.utils import sanitize_filename
+
+    assert sanitize_filename(raw) == expected
+
+
+def test_sanitize_filename_length():
+    from backend.utils import sanitize_filename
+
+    assert len(sanitize_filename("a" * 1000 + ".txt")) <= 200

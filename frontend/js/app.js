@@ -61,13 +61,34 @@
     advancedOptionsContent.hidden = isExpanded;
   });
 
+  // API key lives in sessionStorage by default; localStorage only when the user opts in.
+  const llmRemember = $('#llmRemember');
+  const llmClear = $('#llmClear');
+  const KEY_NAME = 'markitdown-llm-key';
+
   function initLlmSettings() {
-    llmApiKey.value = localStorage.getItem('markitdown-llm-key') || '';
+    // Migrate keys saved by older versions (localStorage) into the session.
+    var legacy = localStorage.getItem(KEY_NAME);
+    var remembered = localStorage.getItem('markitdown-llm-remember') === 'true';
+    if (legacy && !remembered) {
+      sessionStorage.setItem(KEY_NAME, legacy);
+      localStorage.removeItem(KEY_NAME);
+    }
+    llmRemember.checked = remembered;
+    llmApiKey.value = (remembered ? localStorage.getItem(KEY_NAME) : sessionStorage.getItem(KEY_NAME)) || '';
     llmBaseUrl.value = localStorage.getItem('markitdown-llm-base') || '';
     llmModel.value = localStorage.getItem('markitdown-llm-model') || 'gpt-4o';
 
     const saveSettings = () => {
-      localStorage.setItem('markitdown-llm-key', llmApiKey.value.trim());
+      var key = llmApiKey.value.trim();
+      localStorage.setItem('markitdown-llm-remember', llmRemember.checked ? 'true' : 'false');
+      if (llmRemember.checked) {
+        localStorage.setItem(KEY_NAME, key);
+        sessionStorage.removeItem(KEY_NAME);
+      } else {
+        sessionStorage.setItem(KEY_NAME, key);
+        localStorage.removeItem(KEY_NAME);
+      }
       localStorage.setItem('markitdown-llm-base', llmBaseUrl.value.trim());
       localStorage.setItem('markitdown-llm-model', llmModel.value.trim() || 'gpt-4o');
     };
@@ -75,6 +96,13 @@
     llmApiKey.addEventListener('input', saveSettings);
     llmBaseUrl.addEventListener('input', saveSettings);
     llmModel.addEventListener('input', saveSettings);
+    llmRemember.addEventListener('change', saveSettings);
+    llmClear.addEventListener('click', function () {
+      llmApiKey.value = '';
+      localStorage.removeItem(KEY_NAME);
+      sessionStorage.removeItem(KEY_NAME);
+      showToast(I18N.t('toast.keyCleared'), 'info');
+    });
   }
   initLlmSettings();
 
@@ -381,7 +409,7 @@
       } else {
         try {
           var err = JSON.parse(xhr.responseText);
-          showToast(err.detail || I18N.t('toast.serverError', { status: xhr.status }), 'error');
+          showToast(apiErrorMessage(err, I18N.t('toast.serverError', { status: xhr.status })), 'error');
         } catch (_) {
           showToast(I18N.t('toast.serverError', { status: xhr.status }), 'error');
         }
@@ -445,7 +473,7 @@
       var result = await resp.json();
 
       if (!resp.ok || result.error) {
-        throw new Error(result.error || result.detail || 'Conversion failed');
+        throw new Error(apiErrorMessage(result, 'Conversion failed'));
       }
 
       state.results = [result];
@@ -671,6 +699,15 @@
     URL.revokeObjectURL(a.href);
     showToast(I18N.t('toast.downloaded', { name: baseName }), 'success');
   });
+
+  // ---- API error helper: understands {error:{message}}, {error:"..."} and {detail:"..."} ----
+  function apiErrorMessage(body, fallback) {
+    if (!body) return fallback;
+    if (body.error && typeof body.error === 'object' && body.error.message) return body.error.message;
+    if (typeof body.error === 'string') return body.error;
+    if (typeof body.detail === 'string') return body.detail;
+    return fallback;
+  }
 
   // ---- Top Loader Helpers ----
   function showTopLoader() {

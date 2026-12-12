@@ -18,11 +18,32 @@ window.I18N = {
       zh: '高级选项 (OCR & LLM)'
     },
     'advanced.description': {
-      en: 'Provide an LLM API Key to enable <strong>OCR for Images</strong>. This is NOT required for standard documents (PDF, DOCX). Supports OpenAI-compatible APIs (DeepSeek, Kimi, local, etc.). Keys are stored locally.',
-      id: 'Masukkan LLM API Key untuk mengaktifkan <strong>OCR pada Gambar</strong>. Ini TIDAK diperlukan untuk dokumen standar (PDF, DOCX). Mendukung API yang kompatibel dengan OpenAI (DeepSeek, Kimi, lokal, dll). Kunci disimpan secara lokal.',
-      ja: '<strong>画像OCR</strong>を有効にするには、LLM APIキーを入力してください。標準ドキュメント（PDF、DOCX）には不要です。OpenAI互換API（DeepSeek、Kimi、ローカルなど）をサポート。キーはローカルに保存されます。',
-      ar: 'قدم مفتاح API LLM لتمكين <strong>التعرف الضوئي على الحروف (OCR) للصور</strong>. هذا غير مطلوب للمستندات القياسية (PDF، DOCX). يدعم واجهات برمجة التطبيقات المتوافقة مع OpenAI (DeepSeek، Kimi، محلي، إلخ). يتم تخزين المفاتيح محليًا.',
-      zh: '提供 LLM API 密钥以启用<strong>图片 OCR</strong>。标准文档（PDF、DOCX）不需要此密钥。支持兼容 OpenAI 的 API（DeepSeek、Kimi、本地等）。密钥仅保存在本地。',
+      en: 'Provide an LLM API Key to enable <strong>OCR for Images</strong>. This is NOT required for standard documents (PDF, DOCX). Supports OpenAI-compatible APIs from allowed providers. The key is sent to our server only to forward your request to the LLM provider; it is not stored on the server. By default it is kept for this browser session only.',
+      id: 'Masukkan LLM API Key untuk mengaktifkan <strong>OCR pada Gambar</strong>. Ini TIDAK diperlukan untuk dokumen standar (PDF, DOCX). Mendukung API kompatibel OpenAI dari penyedia yang diizinkan. Kunci dikirim ke server kami hanya untuk meneruskan permintaan ke penyedia LLM dan tidak disimpan di server. Secara bawaan kunci hanya disimpan selama sesi browser ini.',
+      ja: '<strong>画像OCR</strong>を有効にするには、LLM APIキーを入力してください。標準ドキュメント（PDF、DOCX）には不要です。許可されたプロバイダーのOpenAI互換APIをサポートします。キーはLLMプロバイダーへ転送するためにのみサーバーへ送信され、サーバーには保存されません。既定ではこのブラウザセッション中のみ保持されます。',
+      ar: 'قدم مفتاح API LLM لتمكين <strong>التعرف الضوئي على الحروف (OCR) للصور</strong>. هذا غير مطلوب للمستندات القياسية (PDF، DOCX). يدعم واجهات متوافقة مع OpenAI من مزودين مسموح بهم. يُرسل المفتاح إلى خادمنا فقط لتمرير طلبك إلى مزود LLM ولا يُخزَّن على الخادم. افتراضيًا يُحفظ طوال جلسة المتصفح هذه فقط.',
+      zh: '提供 LLM API 密钥以启用<strong>图片 OCR</strong>。标准文档（PDF、DOCX）不需要此密钥。支持允许的提供商的 OpenAI 兼容 API。密钥仅用于将您的请求转发给 LLM 提供商，不会保存在服务器上。默认仅在当前浏览器会话中保留。',
+    },
+    'advanced.remember': {
+      en: 'Remember on this device',
+      id: 'Ingat di perangkat ini',
+      ja: 'このデバイスに保存する',
+      ar: 'تذكّر على هذا الجهاز',
+      zh: '在此设备上记住',
+    },
+    'advanced.clearKey': {
+      en: 'Clear saved key',
+      id: 'Hapus kunci tersimpan',
+      ja: '保存したキーを削除',
+      ar: 'مسح المفتاح المحفوظ',
+      zh: '清除已保存的密钥',
+    },
+    'toast.keyCleared': {
+      en: 'API key cleared',
+      id: 'API key dihapus',
+      ja: 'APIキーを削除しました',
+      ar: 'تم مسح المفتاح',
+      zh: '密钥已清除',
     },
     'advanced.apiKey': {
       en: 'LLM API Key',

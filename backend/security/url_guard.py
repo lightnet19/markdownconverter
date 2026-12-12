@@ -8,6 +8,8 @@ from urllib.parse import urljoin, urlsplit
 
 import requests
 
+from .. import config
+
 ALLOWED_SCHEMES = {"http", "https"}
 ALLOWED_PORTS = {
     int(p) for p in os.getenv("URL_ALLOWED_PORTS", "80,443,8080,8443").split(",") if p.strip()
@@ -19,6 +21,34 @@ MAX_REDIRECTS = 5
 
 class UnsafeURLError(ValueError):
     """Raised when a URL is malformed or points to a non-public destination."""
+
+
+class ResponseTooLargeError(ValueError):
+    """Raised when a fetched document exceeds the configured size limit."""
+
+
+def _limit_response(resp: requests.Response, limit: int) -> requests.Response:
+    """Abort if the body is larger than `limit` bytes (checked up front and while streaming)."""
+    declared = resp.headers.get("Content-Length", "")
+    if declared.isdigit() and int(declared) > limit:
+        resp.close()
+        raise ResponseTooLargeError(f"Remote document exceeds {limit // (1024 * 1024)}MB limit")
+
+    original = resp.iter_content
+
+    def limited(chunk_size=1, decode_unicode=False):
+        total = 0
+        for chunk in original(chunk_size=chunk_size, decode_unicode=decode_unicode):
+            total += len(chunk)
+            if total > limit:
+                resp.close()
+                raise ResponseTooLargeError(
+                    f"Remote document exceeds {limit // (1024 * 1024)}MB limit"
+                )
+            yield chunk
+
+    resp.iter_content = limited  # type: ignore[method-assign]
+    return resp
 
 
 def _is_public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
@@ -81,7 +111,8 @@ class SafeSession(requests.Session):
     def request(self, method, url, **kwargs):
         validate_public_url(str(url))
         kwargs.setdefault("timeout", FETCH_TIMEOUT)
-        return super().request(method, url, **kwargs)
+        resp = super().request(method, url, **kwargs)
+        return _limit_response(resp, config.MAX_URL_RESPONSE_BYTES)
 
     def get_redirect_target(self, resp):
         target = super().get_redirect_target(resp)

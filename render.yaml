@@ -36,3 +36,13 @@ services:
         value: "gpt-4o"
       - key: LLM_BASE_URL
         value: ""
+      - key: ALLOWED_ORIGINS
+        value: "https://markitdown.my.id"
+      - key: EXPOSE_DOCS
+        value: "false"
+      # Start in report-only; set to "true" after checking the browser console for CSP violations.
+      - key: CSP_ENFORCE
+        value: "false"
+      # Set to "true" once HTTPS is confirmed for the domain.
+      - key: ENABLE_HSTS
+        value: "false"

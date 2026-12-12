@@ -1,5 +1,6 @@
 import asyncio
 import io
+import logging
 import os
 import zipfile
 
@@ -8,8 +9,10 @@ from fastapi.responses import StreamingResponse
 from markitdown import MarkItDown
 from pydantic import BaseModel
 
+from .. import config
 from ..deps import get_custom_markitdown, get_markitdown, get_ocr_status
 from ..security.llm_config import InvalidLLMConfigError, parse_llm_config
+from ..security.url_guard import ResponseTooLargeError, UnsafeURLError
 from ..utils import (
     MAX_FILE_SIZE,
     MAX_FILES_PER_BATCH,
@@ -19,6 +22,8 @@ from ..utils import (
     sanitize_filename,
     validate_url,
 )
+
+log = logging.getLogger("markitdown")
 
 router = APIRouter()
 
@@ -130,12 +135,16 @@ async def convert_url(
             "title": None,
             "error": f"Request timed out after {REQUEST_TIMEOUT}s",
         }
-    except Exception as e:
+    except (UnsafeURLError, ResponseTooLargeError) as e:
+        return {"url": url, "markdown": None, "title": None, "error": str(e)}
+    except Exception:
+        # Details go to the log only: raw network errors would let callers probe internal hosts.
+        log.exception("URL conversion failed for %s", url)
         return {
             "url": url,
             "markdown": None,
             "title": None,
-            "error": f"Conversion failed: {str(e)}",
+            "error": "Could not fetch or convert this URL",
         }
 
 
@@ -177,13 +186,21 @@ async def convert_download_zip(request: DownloadZipRequest):
 # ---------------------------------------------------------------------------
 @router.get("/health")
 async def health():
-    """Health check endpoint."""
-    md = get_markitdown()
-    ocr = get_ocr_status()
-    converters = [type(c.converter).__name__ for c in md._converters]
+    """Liveness check. Intentionally minimal."""
+    return {"status": "ok"}
+
+
+# ---------------------------------------------------------------------------
+# GET /api/info
+# ---------------------------------------------------------------------------
+@router.get("/info")
+async def info():
+    """Public capabilities and limits (no internal details)."""
     return {
-        "status": "ok",
-        "version": "0.1.0",
-        "converters": converters,
-        "ocr": ocr,
+        "version": config.APP_VERSION,
+        "limits": {
+            "max_file_size": MAX_FILE_SIZE,
+            "max_files_per_batch": MAX_FILES_PER_BATCH,
+        },
+        "ocr": {"server_enabled": get_ocr_status()["enabled"]},
     }

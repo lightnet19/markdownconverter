@@ -8,12 +8,13 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from markitdown import FileConversionException, UnsupportedFormatException
 
+from . import config
 from .deps import init_markitdown
+from .errors import error_response, register_error_handlers, request_id_middleware
 from .routers import convert
+from .security.headers import security_headers_middleware
 
 # ---------------------------------------------------------------------------
 # Logging
@@ -64,11 +65,11 @@ async def rate_limit_middleware(
 
     if len(_request_log[key]) >= limit:
         log.warning("Rate limit exceeded for %s on %s", client_ip, path)
-        return JSONResponse(
-            status_code=429,
-            content={
-                "error": f"Rate limit exceeded. Max {limit} requests per {RATE_LIMIT_WINDOW}s on {path}."
-            },
+        return error_response(
+            429,
+            "RATE_LIMITED",
+            f"Rate limit exceeded. Max {limit} requests per {RATE_LIMIT_WINDOW}s on {path}.",
+            headers={"Retry-After": str(RATE_LIMIT_WINDOW)},
         )
 
     _request_log[key].append(now)
@@ -89,21 +90,29 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Markdown Converter",
     description="Convert documents (PDF, DOCX, PPTX, XLSX, HTML, …) to Markdown.",
-    version="0.1.0",
+    version=config.APP_VERSION,
     lifespan=lifespan,
+    docs_url="/docs" if config.EXPOSE_DOCS else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if config.EXPOSE_DOCS else None,
 )
 
-# CORS — allow all origins for public MVP
+# CORS — the bundled frontend is same-origin; only explicit origins may call the API cross-origin.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=config.ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-LLM-API-Key", "X-LLM-Base-URL", "X-LLM-Model"],
+    max_age=600,
 )
 
-# Rate limiting middleware
+# Rate limiting, request IDs and security headers (outermost middleware is added last)
 app.middleware("http")(rate_limit_middleware)
+app.middleware("http")(security_headers_middleware)
+app.middleware("http")(request_id_middleware)
+
+register_error_handlers(app)
 
 # Register API routers FIRST (before static mount to avoid conflicts)
 app.include_router(convert.router, prefix="/api")
@@ -116,10 +125,7 @@ app.include_router(convert.router, prefix="/api")
     include_in_schema=False,
 )
 async def api_not_found(rest: str):
-    return JSONResponse(
-        status_code=404,
-        content={"error": {"code": "NOT_FOUND", "message": "Endpoint not found"}},
-    )
+    return error_response(404, "NOT_FOUND", "Endpoint not found")
 
 
 # Serve frontend last. StaticFiles rejects any path that escapes the directory,
@@ -127,30 +133,3 @@ async def api_not_found(rest: str):
 FRONTEND_DIR = (Path(__file__).resolve().parent.parent / "frontend").resolve()
 if FRONTEND_DIR.is_dir():
     app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
-
-
-# ---------------------------------------------------------------------------
-# Global exception handlers
-# ---------------------------------------------------------------------------
-@app.exception_handler(UnsupportedFormatException)
-async def unsupported_format_handler(request: Request, exc: UnsupportedFormatException):
-    return JSONResponse(
-        status_code=422,
-        content={"error": str(exc)},
-    )
-
-
-@app.exception_handler(FileConversionException)
-async def file_conversion_handler(request: Request, exc: FileConversionException):
-    return JSONResponse(
-        status_code=422,
-        content={"error": str(exc)},
-    )
-
-
-@app.exception_handler(Exception)
-async def generic_error_handler(request: Request, exc: Exception):
-    return JSONResponse(
-        status_code=500,
-        content={"error": f"Internal server error: {str(exc)}"},
-    )
