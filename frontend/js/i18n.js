@@ -241,8 +241,8 @@ window.I18N = {
       zh: '将文件拖到此处或<strong>点击浏览</strong>',
     },
     'dropzone.hint': {
-      en: 'Supported: PDF, DOCX, PPTX, XLSX, HTML, CSV, EPUB, images, audio, ZIP &amp; more<br>Max: 50MB per file · 10 files per batch',
-      id: 'Didukung: PDF, DOCX, PPTX, XLSX, HTML, CSV, EPUB, gambar, audio, ZIP &amp; lainnya<br>Maks: 50MB per file · 10 file per batch',
+      en: 'Supported: PDF, DOCX, PPTX, XLSX, HTML, CSV, EPUB, images, ZIP &amp; more<br>Max: 50MB per file · 10 files per batch',
+      id: 'Didukung: PDF, DOCX, PPTX, XLSX, HTML, CSV, EPUB, gambar, ZIP &amp; lainnya<br>Maks: 50MB per file · 10 file per batch',
       ja: '対応形式: PDF、DOCX、PPTX、XLSX、HTML、CSV、EPUB、画像、音声、ZIP 他<br>上限: 1ファイル50MB · 10ファイル/バッチ',
       ar: 'المدعومة: PDF، DOCX، PPTX، XLSX، HTML، CSV، EPUB، صور، صوت، ZIP والمزيد<br>الحد: 50MB لكل ملف · 10 ملفات لكل دفعة',
       zh: '支持格式: PDF、DOCX、PPTX、XLSX、HTML、CSV、EPUB、图片、音频、ZIP 等<br>限制: 每个文件 50MB · 每批 10 个文件',
@@ -375,6 +375,13 @@ window.I18N = {
       ja: '最近の変換',
       ar: 'التحويلات الأخيرة',
       zh: '最近转换',
+    },
+    'footer.privacy': {
+      en: 'Privacy',
+      id: 'Privasi',
+      ja: 'プライバシー',
+      ar: 'الخصوصية',
+      zh: '隐私',
     },
     'history.clearAll': {
       en: 'Clear All',

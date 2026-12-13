@@ -195,6 +195,10 @@ def _convert_pdf_with_fallbacks(file_bytes: bytes, filename: str) -> str | None:
 # ---------------------------------------------------------------------------
 # Safe conversion wrapper
 # ---------------------------------------------------------------------------
+# Extensions handled by markitdown's AudioConverter (speech-to-text via a third-party service).
+AUDIO_EXTENSIONS = frozenset({".wav", ".mp3", ".m4a", ".mp4"})
+
+
 def safe_convert(
     md: MarkItDown,
     file_bytes: bytes,
@@ -216,6 +220,15 @@ def safe_convert(
     if is_pdf and ext != ".pdf":
         ext = ".pdf"
         log.info("Detected PDF by magic bytes for '%s'", safe_name)
+
+    if ext in AUDIO_EXTENSIONS and not config.ENABLE_AUDIO:
+        return {
+            "filename": safe_name,
+            "markdown": None,
+            "title": None,
+            "error": "Audio transcription is disabled on this server (it would send the audio to a "
+            "third-party service).",
+        }
 
     try:
         stream = io.BytesIO(file_bytes)

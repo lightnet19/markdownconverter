@@ -87,15 +87,30 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build image
         run: docker build -t markdownconverter:ci .
-      - name: Run container
+      - name: Validate compose files
         run: |
-          docker run -d --name app -p 8000:8000 markdownconverter:ci
+          docker compose -f compose.yaml config -q
+          docker compose -f compose.yaml -f compose.dev.yaml config -q
+      - name: Run container (hardened like compose.yaml)
+        run: |
+          docker run -d --name app -p 8000:8000 --read-only --tmpfs /tmp \
+            --cap-drop ALL --security-opt no-new-privileges:true markdownconverter:ci
           for i in $(seq 1 60); do
             curl -fs http://127.0.0.1:8000/api/health && break
             sleep 1
           done
       - name: Security smoke test
         run: scripts/smoke_security.sh http://127.0.0.1:8000
+      - name: Real conversion in a worker process (read-only root filesystem)
+        run: |
+          printf '<h1>CI</h1><p>hello</p>' > /tmp/ci.html
+          curl -fs -F "files=@/tmp/ci.html;type=text/html" http://127.0.0.1:8000/api/convert/file | tee /tmp/out.json
+          grep -q '"error":null' /tmp/out.json
+      - name: Audio is disabled and logs are JSON
+        run: |
+          printf 'x' > /tmp/a.mp3
+          curl -s -F "files=@/tmp/a.mp3;type=audio/mpeg" http://127.0.0.1:8000/api/convert/file | grep -qi 'audio transcription is disabled'
+          docker logs app 2>&1 | grep -q '"logger": "markitdown.access"'
       - name: Runs as non-root
         run: test "$(docker exec app id -u)" != "0"
       - name: Container logs on failure

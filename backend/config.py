@@ -43,12 +43,22 @@ MAX_ZIP_ITEMS = int(os.getenv("MAX_ZIP_ITEMS", "50"))
 MAX_ZIP_TOTAL_CHARS = int(os.getenv("MAX_ZIP_TOTAL_CHARS", str(20_000_000)))
 MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "300"))
 
+# Audio transcription sends the audio to a third-party speech service (Google Web Speech API via
+# the `SpeechRecognition` library), which contradicts "files stay on the server". Off by default.
+ENABLE_AUDIO = _bool("ENABLE_AUDIO", False)
+
 # --- Conversion workers (F2-01) ---
 # "process": isolated worker processes, killed on timeout. "thread": in-process (tests, tiny hosts).
 CONVERT_MODE = os.getenv("CONVERT_MODE", "process").strip().lower()
 CONVERT_WORKERS = int(os.getenv("CONVERT_WORKERS", "2"))
 CONVERT_TIMEOUT = int(os.getenv("CONVERT_TIMEOUT", "60"))  # seconds per file
 CONVERT_MAX_TASKS_PER_WORKER = int(os.getenv("CONVERT_MAX_TASKS_PER_WORKER", "50"))
+
+# --- Observability (F5-05) ---
+LOG_FORMAT = os.getenv("LOG_FORMAT", "json").strip().lower()  # "json" or "text"
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").strip().upper()
+# /metrics is disabled (404) unless a bearer token is configured.
+METRICS_TOKEN = os.getenv("METRICS_TOKEN", "").strip()
 
 # --- Rate limiting (F2-04) ---
 # Number of trusted reverse proxies in front of the app (Render = 1). 0 = ignore X-Forwarded-For.

@@ -1,0 +1,30 @@
+# Production-like stack:  docker compose up --build
+# Development (bind mounts + reload):  docker compose -f compose.yaml -f compose.dev.yaml up --build
+services:
+  app:
+    build:
+      context: .
+      args:
+        INSTALL_OCR: "false"   # "true" adds the optional LLM/OCR dependencies
+    ports:
+      - "8000:8000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    cpus: 2
+    restart: unless-stopped
+    environment:
+      CONVERT_WORKERS: "2"          # ~170 MB RAM per worker
+      CONVERT_TIMEOUT: "60"
+      MAX_FILE_SIZE: "52428800"
+      MAX_FILES_PER_BATCH: "10"
+      MAX_REQUEST_BYTES: "62914560"
+      ALLOWED_ORIGINS: "http://localhost:8000"
+      TRUSTED_PROXY_HOPS: "0"       # set to 1 behind one reverse proxy (nginx/Caddy/Render)
+      EXPOSE_DOCS: "false"
+      # OCR_ENABLED / LLM_API_KEY / LLM_MODEL / LLM_BASE_URL: pass via an env file or the shell,
+      # never commit them. Example:  docker compose --env-file .env up

@@ -7,7 +7,6 @@
   
   <!-- Primary SEO -->
   <meta name="description" content="Free online document converter. Convert PDF, DOCX, PPTX, XLSX, HTML, EPUB, images, and more to clean Markdown instantly. No registration needed." />
-  <meta name="keywords" content="markdown converter, pdf to markdown, docx to markdown, document converter, free online converter, markitdown" />
   <meta name="author" content="Markdown Converter" />
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
   <link rel="canonical" href="https://markitdown.my.id/" />
@@ -15,11 +14,12 @@
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Markdown Converter — Free Document to Markdown Tool" />
-  <meta property="og:description" content="Convert PDF, DOCX, PPTX, XLSX, HTML, EPUB and more to clean Markdown. Free, fast, and privacy-friendly. No sign-up required." />
+  <meta property="og:description" content="Convert PDF, DOCX, PPTX, XLSX, HTML, EPUB and more to clean Markdown. Free and fast, with no sign-up and no retention of your files after conversion." />
   <meta property="og:url" content="https://markitdown.my.id/" />
-  <meta property="og:image" content="https://markitdown.my.id/img/og-banner.png" />
+  <meta property="og:image" content="https://markitdown.my.id/img/og-banner.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:site_name" content="Markdown Converter" />
   <meta property="og:locale" content="en_US" />
 
@@ -27,17 +27,17 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Markdown Converter — Free Document to Markdown Tool" />
   <meta name="twitter:description" content="Convert PDF, DOCX, PPTX, XLSX, HTML, EPUB and more to clean Markdown. Free, fast, no sign-up." />
-  <meta name="twitter:image" content="https://markitdown.my.id/img/og-banner.png" />
+  <meta name="twitter:image" content="https://markitdown.my.id/img/og-banner.jpg" />
 
   <!-- Theme & PWA Meta -->
   <meta name="theme-color" content="#0f0f1a" />
   <meta name="application-name" content="Markdown Converter" />
-  <link rel="icon" type="image/png" href="/img/favicon.png" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/svg+xml" href="/img/favicon.svg" />
   <link rel="apple-touch-icon" href="/img/icon-180.png" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fonts.css" />
   <link rel="stylesheet" href="/css/style.css" />
   <!-- marked.js for Markdown rendering (CDN) -->
   <script src="/vendor/marked.umd.js" defer></script>
@@ -78,7 +78,7 @@
     <section class="hero-section">
       <h1 class="hero-title" data-i18n="hero.title">Transform Documents to Markdown. <span class="gradient-text">Instantly.</span></h1>
       <p class="hero-subtitle" data-i18n="hero.subtitle">
-        A free, fast, and privacy-first online converter. Upload PDF, DOCX, PPTX, XLSX, EPUB, or images and download clean Markdown files in seconds.
+        A free, fast online converter that does not keep your files. Upload PDF, DOCX, PPTX, XLSX, EPUB, or images and download clean Markdown files in seconds.
       </p>
       <div class="hero-attribution">
         Powered by <a href="https://github.com/microsoft/markitdown" target="_blank" rel="noopener noreferrer">microsoft/markitdown</a>
@@ -101,12 +101,12 @@
             <div class="drop-zone-icon">📂</div>
             <p class="drop-zone-text" data-i18n="dropzone.text">Drop files here or <strong>click to browse</strong></p>
             <p class="drop-zone-hint" id="dropHint" data-i18n="dropzone.hint">
-              Supported: PDF, DOCX, PPTX, XLSX, HTML, CSV, EPUB, images, audio, ZIP &amp; more<br />
+              Supported: PDF, DOCX, PPTX, XLSX, HTML, CSV, EPUB, images, ZIP &amp; more<br />
               Max: 50MB per file &middot; 10 files per batch
             </p>
           </div>
           <input type="file" id="fileInput" multiple hidden
-                 accept=".pdf,.docx,.pptx,.xlsx,.xls,.html,.htm,.csv,.epub,.txt,.json,.xml,.jpg,.jpeg,.png,.wav,.mp3,.zip,.msg,.rss,.md" />
+                 accept=".pdf,.docx,.pptx,.xlsx,.xls,.html,.htm,.csv,.epub,.txt,.json,.xml,.jpg,.jpeg,.png,.zip,.msg,.rss,.md" />
         </div>
         <!-- File list (shown after selection) -->
         <div class="file-list" id="fileList" hidden></div>
@@ -230,7 +230,6 @@
         <li><strong>Text:</strong> TXT, CSV, JSON, XML, RSS, MD</li>
         <li><strong>eBook:</strong> EPUB</li>
         <li><strong>Images:</strong> JPG, JPEG, PNG (with optional OCR)</li>
-        <li><strong>Audio:</strong> WAV, MP3 (transcription)</li>
         <li><strong>Archive:</strong> ZIP (batch extraction)</li>
         <li><strong>Email:</strong> MSG</li>
       </ul>
@@ -241,7 +240,7 @@
         <li>✅ Real-time Markdown preview editor</li>
         <li>✅ Copy to clipboard or download as .md files</li>
         <li>✅ Download batch results as a single ZIP archive</li>
-        <li>✅ Privacy-first: files are never stored on our servers</li>
+        <li>✅ Privacy-conscious: files are not retained after conversion (<a href="/privacy.html">details</a>)</li>
         <li>✅ Multi-language UI: English, Indonesian, Japanese, Arabic, Chinese</li>
         <li>✅ Dark and light theme with localStorage persistence</li>
         <li>✅ Optional OCR for scanned images via LLM vision</li>
@@ -262,13 +261,13 @@
       </details>
       <details>
         <summary>Is my data private?</summary>
-        <p>Yes. Files are processed entirely in-memory and are never written to disk or stored on our servers. After conversion is complete, all data is immediately discarded.</p>
+        <p>Files are processed in server memory and discarded when the request ends; we keep no copy. Uploads larger than about 1 MB may be buffered briefly in a temporary file that is deleted when the request finishes. Audio transcription is disabled, and nothing is sent to third parties unless you supply your own LLM API key. See the privacy page for details.</p>
       </details>
     </section>
 
     <!-- Footer -->
     <footer class="app-footer">
-      <p>Made with love by <a href="https://alfajri.my.id/" target="_blank" rel="noopener noreferrer">alfajri</a></p>
+      <p>Made with love by <a href="https://alfajri.my.id/" target="_blank" rel="noopener noreferrer">alfajri</a> · <a href="/privacy.html" data-i18n="footer.privacy">Privacy</a></p>
     </footer>
   </main>
 
@@ -280,7 +279,7 @@
     "@type": "WebApplication",
     "name": "Markdown Converter",
     "url": "https://markitdown.my.id/",
-    "description": "Free online converter that transforms PDF, DOCX, PPTX, XLSX, HTML, EPUB, images, and audio files into clean, readable Markdown text.",
+    "description": "Free online converter that transforms PDF, DOCX, PPTX, XLSX, HTML, EPUB, images, and ZIP archives into clean, readable Markdown text.",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Web",
     "offers": {
@@ -326,7 +325,7 @@
         "name": "What file formats can I convert to Markdown?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Markdown Converter supports PDF, DOCX, PPTX, XLSX, HTML, HTM, CSV, EPUB, TXT, JSON, XML, JPG, PNG, WAV, MP3, ZIP, MSG, RSS, and .md files."
+          "text": "Markdown Converter supports PDF, DOCX, PPTX, XLSX, HTML, HTM, CSV, EPUB, TXT, JSON, XML, JPG, PNG, ZIP, MSG, RSS, and .md files."
         }
       },
       {
@@ -350,7 +349,7 @@
         "name": "Does Markdown Converter store my files?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "No. Files are processed in memory and immediately discarded after conversion. We do not store, log, or retain any uploaded content."
+          "text": "We do not retain uploaded content. Files are processed in memory and discarded when the request ends, and our logs never contain document content or file names. Large uploads may be buffered briefly in a temporary file that is deleted at the end of the request."
         }
       },
       {

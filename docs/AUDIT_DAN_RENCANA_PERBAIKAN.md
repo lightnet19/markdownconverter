@@ -7,7 +7,7 @@
 | Tanggal audit | 12 Desember 2026 |
 | Lingkup | Backend (FastAPI), frontend (HTML/CSS/JS vanilla), tes, CI, Docker/Render, dokumentasi, aset SEO |
 | Versi dependensi saat pengujian | `markitdown 0.1.10`, `fastapi 0.168.0`, `starlette 1.10.0`, `pdfminer.six 20260107`, `ruff 0.17.7`, `mypy 2.4.1`, `pytest 9.2.0` (hasil `pip install -r backend/requirements-dev.txt` tanpa pin) |
-| Status dokumen | Fase 0, 1, 2, 3, dan 4 diimplementasikan di PR #1 (pengecualian dan penyesuaian ada di deskripsi PR); F0-07 (deploy, rotasi secret, pemeriksaan log) menunggu tindakan pemilik; Fase 5 belum dikerjakan |
+| Status dokumen | Fase 0–5 diimplementasikan di PR #1 (pengecualian dan penyesuaian ada di deskripsi PR); F0-07 (deploy, rotasi secret, pemeriksaan log) menunggu tindakan pemilik; sisa Fase 5 (branch protection, secret scanning, digest image, Trivy/gitleaks) ada di `docs/ROADMAP.md` |
 
 ---
 

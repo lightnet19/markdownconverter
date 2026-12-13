@@ -6,12 +6,11 @@ from fastapi import Request, Response
 
 from .. import config
 
-# TODO(F5-06): drop the Google Fonts hosts once fonts are self-hosted.
 CSP = (
     "default-src 'self'; "
     "script-src 'self'; "
-    "style-src 'self' https://fonts.googleapis.com; "
-    "font-src 'self' https://fonts.gstatic.com; "
+    "style-src 'self'; "
+    "font-src 'self'; "
     "img-src 'self' data: blob:; "
     "connect-src 'self'; "
     "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"

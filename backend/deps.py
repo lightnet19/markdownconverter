@@ -38,6 +38,18 @@ def ocr_available() -> bool:
     return importlib.util.find_spec("openai") is not None
 
 
+def _apply_policy(md: MarkItDown) -> MarkItDown:
+    """Remove converters that would send data to third parties unless explicitly enabled."""
+    if not config.ENABLE_AUDIO:
+        before = len(md._converters)
+        md._converters = [
+            c for c in md._converters if type(c.converter).__name__ != "AudioConverter"
+        ]
+        if len(md._converters) != before:
+            log.info("Audio transcription disabled (set ENABLE_AUDIO=true to enable)")
+    return md
+
+
 def init_markitdown() -> MarkItDown:
     global _md, _ocr_enabled, _ocr_model
     if _md is not None:
@@ -78,7 +90,7 @@ def init_markitdown() -> MarkItDown:
     elif ocr_enabled and not llm_api_key:
         log.warning("OCR_ENABLED=true but LLM_API_KEY not set — OCR disabled")
 
-    _md = MarkItDown(**kwargs)
+    _md = _apply_policy(MarkItDown(**kwargs))
     converter_count = len(_md._converters)
     if _ocr_enabled:
         log.info(
@@ -131,7 +143,7 @@ def get_custom_markitdown(cfg: LLMConfig) -> MarkItDown:
     except Exception as e:
         log.warning("Failed to initialize custom MarkItDown instance: %s", type(e).__name__)
 
-    md = MarkItDown(**kwargs)
+    md = _apply_policy(MarkItDown(**kwargs))
     with _custom_lock:
         _custom_cache[cache_key] = (now, md)
         while len(_custom_cache) > _CUSTOM_CACHE_SIZE:

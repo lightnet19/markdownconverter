@@ -223,3 +223,22 @@ def test_no_serious_axe_violations(page):
         if v["impact"] in ("serious", "critical")
     ]
     assert not bad, bad
+
+
+def test_privacy_page_is_accessible_and_self_contained(page, base_url):
+    axe_mod = pytest.importorskip("axe_playwright_python.sync_playwright")
+    requests = []
+    page.on("request", lambda r: requests.append(r.url))
+    page.goto(f"{base_url}/privacy.html")
+    page.wait_for_selector("h1")
+    page.wait_for_timeout(500)
+    assert [u for u in requests if not u.startswith(base_url)] == []
+    bad = [
+        v["id"]
+        for v in axe_mod.Axe().run(page).response["violations"]
+        if v["impact"] in ("serious", "critical")
+    ]
+    assert not bad, bad
+    page.goto(base_url)
+    page.click("a[href='/privacy.html']")
+    page.wait_for_url("**/privacy.html")
