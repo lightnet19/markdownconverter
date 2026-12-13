@@ -55,3 +55,12 @@ def test_gitleaks_config_parses_and_extends_defaults():
 
 def test_trivyignore_exists():
     assert (ROOT / ".trivyignore").is_file()
+
+
+def test_runtime_image_upgrades_os_packages_before_dropping_privileges():
+    text = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    runtime = text.split("# --- Runtime ---")[1]
+    assert "apt-get -y --no-install-recommends upgrade" in runtime
+    assert "rm -rf /var/lib/apt/lists/*" in runtime
+    # Package upgrades need root, so they must come before the unprivileged USER line.
+    assert runtime.index("apt-get") < runtime.index("USER app")
