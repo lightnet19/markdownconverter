@@ -1,0 +1,14 @@
+{
+  "name": "markdownconverter-dev-tools",
+  "private": true,
+  "type": "module",
+  "description": "Dev-only tooling (ESLint for frontend/js). The app itself has no Node dependencies.",
+  "scripts": {
+    "lint:js": "eslint frontend/js"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.0"
+  }
+}

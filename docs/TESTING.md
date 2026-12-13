@@ -29,6 +29,7 @@ pytest tests/e2e -m e2e                           # browser tests (starts the ap
 pytest -m network                                 # tests that need internet
 ruff format --check backend tests && ruff check backend tests && mypy backend
 bash scripts/check_js.sh                          # node --check on frontend/js/*.js
+npm ci --ignore-scripts && npm run lint:js        # ESLint (correctness rules; config in eslint.config.js)
 ```
 
 CI also runs gitleaks (full history, config in `.gitleaks.toml`) and Trivy (Dockerfile/compose config and the built

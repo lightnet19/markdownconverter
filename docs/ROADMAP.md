@@ -8,6 +8,5 @@ Completed work is in [`CHANGELOG.md`](../CHANGELOG.md); the remediation plan wit
 | Item | Notes |
 |---|---|
 | Pin GitHub Actions and base images by digest | Needs verified SHAs/digests; Dependabot proposes updates meanwhile. |
-| eslint/prettier in CI | Add once tool versions can be verified. |
 | Enforce CSP (`CSP_ENFORCE=true`) | After a period of report-only with no violations in production. |
 | Branch protection and secret scanning | Repository settings, see "Repository governance" in the plan (F5-09). |
