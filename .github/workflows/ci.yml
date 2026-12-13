@@ -100,7 +100,7 @@ jobs:
             sleep 1
           done
       - name: Security smoke test
-        run: scripts/smoke_security.sh http://127.0.0.1:8000
+        run: SMOKE_PUBLIC_URL=0 scripts/smoke_security.sh http://127.0.0.1:8000
       - name: Real conversion in a worker process (read-only root filesystem)
         run: |
           printf '<h1>CI</h1><p>hello</p>' > /tmp/ci.html

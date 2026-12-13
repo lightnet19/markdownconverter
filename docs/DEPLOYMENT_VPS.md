@@ -43,8 +43,10 @@ Overwriting `X-Forwarded-For` matters: the rate limiter trusts exactly `TRUSTED_
 
 ## 3. Egress firewall (defence in depth for URL conversion)
 
-The app refuses private/internal destinations, but block them at the network layer too, so a validator bug or a
-DNS-rebinding race cannot reach internal services. With `ufw`/nftables, deny outbound traffic from the container
+The app refuses private/internal destinations and pins each connection to the address it validated (so DNS rebinding
+does not work), but block them at the network layer too, so a future validator bug cannot reach internal services.
+Note: URL fetching ignores `HTTP_PROXY`/`HTTPS_PROXY` (it must connect to the validated address itself), so an egress
+HTTP proxy cannot be used for URL conversion; use firewall rules instead. With `ufw`/nftables, deny outbound traffic from the container
 network to `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16` (cloud metadata) and `127.0.0.0/8` (except
 what the host needs), or run the container in a network without access to them.
 

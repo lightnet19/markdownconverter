@@ -16,7 +16,7 @@ URL and the content behind it, every request header. Main threats and the contro
 | Threat | Control |
 |---|---|
 | Path traversal / arbitrary file read | Static files via `StaticFiles` mount; tests in `tests/test_security.py` |
-| SSRF through URL conversion or LLM base URL | `security/url_guard.py` (IP/DNS/port checks, redirect re-validation), LLM host allowlist, no redirects for the LLM client |
+| SSRF through URL conversion or LLM base URL | `security/url_guard.py` (IP/DNS/port checks, redirect re-validation, connection pinning against DNS rebinding), LLM host allowlist, no redirects for the LLM client |
 | Stored/reflected XSS from converted content | DOMPurify, no external images, CSP, no inline scripts or styles |
 | Resource exhaustion (big/zip-bomb/slow files) | Body/file caps, ZIP and PDF limits, worker timeout with kill, semaphore, rate limits |
 | Event-loop starvation | Conversion off the loop in worker processes |
@@ -24,8 +24,11 @@ URL and the content behind it, every request header. Main threats and the contro
 | Supply chain | Hash-locked requirements, Dependabot, `pip-audit` and `bandit` in CI, vendored JS with recorded hashes |
 | Third-party data flows | Audio transcription off by default; see [privacy page](../frontend/privacy.html) |
 
-Known residual risk: DNS rebinding between validation and connection for URL conversion (mitigate with an egress
-firewall, see `DEPLOYMENT_VPS.md`); tracked in `ROADMAP.md`.
+DNS rebinding for URL conversion is closed by connection pinning (`security/url_guard.py`): the host is resolved once at
+connect time, every answer must be public, and the socket goes to that exact address while TLS still verifies the
+certificate against the hostname. Known residual risks: the optional LLM client (httpx) validates its base URL when the
+header is received and relies on the host allowlist, so only extend `LLM_BASE_URL_ALLOWLIST` with providers you trust;
+and a pure network-layer egress firewall remains recommended as defence in depth (`DEPLOYMENT_VPS.md`).
 
 ## Operational controls
 

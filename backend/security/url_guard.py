@@ -7,6 +7,12 @@ import socket
 from urllib.parse import urljoin, urlsplit
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.connection import HTTPConnection, HTTPSConnection
+from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
+from urllib3.exceptions import NameResolutionError, NewConnectionError
+from urllib3.poolmanager import PoolManager
+from urllib3.util import connection as urllib3_connection
 
 from .. import config
 
@@ -70,10 +76,11 @@ def resolve_public_ips(host: str, port: int) -> list[str]:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except (socket.gaierror, UnicodeError) as e:
         raise UnsafeURLError("Host cannot be resolved") from e
-    ips = {str(info[4][0]).split("%")[0] for info in infos}
+    # De-duplicate but keep the resolver's order (it encodes the OS's address-family preference).
+    ips = list(dict.fromkeys(str(info[4][0]).split("%")[0] for info in infos))
     if not ips or not all(_is_public(ipaddress.ip_address(ip)) for ip in ips):
         raise UnsafeURLError("URL points to a non-public address")
-    return sorted(ips)
+    return ips
 
 
 def validate_public_url(url: str, *, schemes: set[str] | None = None) -> str:
@@ -101,12 +108,79 @@ def validate_public_url(url: str, *, schemes: set[str] | None = None) -> str:
     return url
 
 
+# ---------------------------------------------------------------------------
+# DNS pinning: validate the addresses we actually connect to
+# ---------------------------------------------------------------------------
+# A pre-flight check alone leaves a time-of-check/time-of-use gap: a hostile DNS server can answer
+# with a public address for the check and a private one for the connection (DNS rebinding). These
+# connection classes resolve the host once, require every answer to be public, and connect to that
+# exact IP. TLS still verifies the certificate against the original hostname (only the socket
+# target changes; `self.host` is untouched), and the Host header is unchanged.
+def _connect_pinned(conn: HTTPConnection):
+    host = conn._dns_host
+    try:
+        ips = resolve_public_ips(host, conn.port)  # raises UnsafeURLError for non-public answers
+    except UnsafeURLError as e:
+        if "resolved" in str(e):
+            raise NameResolutionError(conn.host, conn, socket.gaierror(str(e))) from e
+        raise
+    last: OSError | None = None
+    for ip in ips:
+        try:
+            return urllib3_connection.create_connection(
+                (ip, conn.port),
+                conn.timeout,
+                source_address=conn.source_address,
+                socket_options=conn.socket_options,
+            )
+        except OSError as e:  # try the next validated address
+            last = e
+    raise NewConnectionError(conn, f"Failed to establish a new connection: {last}")
+
+
+class PinnedHTTPConnection(HTTPConnection):
+    def _new_conn(self):
+        return _connect_pinned(self)
+
+
+class PinnedHTTPSConnection(HTTPSConnection):
+    def _new_conn(self):
+        return _connect_pinned(self)
+
+
+class PinnedHTTPConnectionPool(HTTPConnectionPool):
+    ConnectionCls = PinnedHTTPConnection
+
+
+class PinnedHTTPSConnectionPool(HTTPSConnectionPool):
+    ConnectionCls = PinnedHTTPSConnection
+
+
+class PinnedAdapter(HTTPAdapter):
+    def init_poolmanager(self, connections, maxsize, block=False, **pool_kwargs):
+        self._pool_connections = connections
+        self._pool_maxsize = maxsize
+        self._pool_block = block
+        self.poolmanager = PoolManager(
+            num_pools=connections, maxsize=maxsize, block=block, **pool_kwargs
+        )
+        self.poolmanager.pool_classes_by_scheme = {
+            "http": PinnedHTTPConnectionPool,
+            "https": PinnedHTTPSConnectionPool,
+        }
+
+
 class SafeSession(requests.Session):
-    """requests.Session that validates every request and redirect target."""
+    """requests.Session that validates every request and redirect target, and pins connections."""
 
     def __init__(self) -> None:
         super().__init__()
         self.max_redirects = MAX_REDIRECTS
+        # Environment proxies would make us connect to the proxy instead of the validated target.
+        self.trust_env = False
+        adapter = PinnedAdapter()
+        self.mount("http://", adapter)
+        self.mount("https://", adapter)
 
     def request(self, method, url, **kwargs):
         validate_public_url(str(url))

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Smoke test for Phase 0 security fixes.
 # Usage: bash scripts/smoke_security.sh https://your-domain   (or http://127.0.0.1:8000)
+# The script sends 9 URL-conversion requests; the default limit is 10 per minute per IP, so wait
+# 60 seconds before running it again or you will see spurious FAIL (HTTP 429) lines.
+# Set SMOKE_PUBLIC_URL=0 to skip the check that fetches https://example.com.
 # Needs bash and curl (Linux, macOS, WSL, or Git Bash on Windows). Prints PASS/FAIL per check and
 # exits 1 if any check fails.
 # Run it only AFTER the fixed version is deployed: against a vulnerable version, the SSRF probes
@@ -40,6 +43,17 @@ status_is "LLM base URL (metadata IP) rejected" 422 -X POST "$BASE/api/convert/u
 status_is "LLM base URL (non-allowlisted) rejected" 422 -X POST "$BASE/api/convert/url" \
   -H 'Content-Type: application/json' -H 'X-LLM-API-Key: sk-test12345' \
   -H 'X-LLM-Base-URL: https://evil.example.com/v1' -d '{"url":"https://example.com"}'
+
+# Positive check: a real public page still converts (guards against over-blocking by DNS pinning).
+# Needs outbound internet from the server; skip with SMOKE_PUBLIC_URL=0 (e.g. offline CI).
+if [ "${SMOKE_PUBLIC_URL:-1}" != "0" ]; then
+  if curl -s -m 40 -X POST "$BASE/api/convert/url" -H 'Content-Type: application/json' \
+       -d '{"url":"https://example.com"}' | grep -q '"error":null'; then
+    pass "public URL conversion works"
+  else
+    bad "public URL conversion works"
+  fi
+fi
 
 if curl -s "$BASE/index.html" | grep -q "cdn.jsdelivr.net"; then bad "no third-party CDN scripts"; else pass "no third-party CDN scripts"; fi
 

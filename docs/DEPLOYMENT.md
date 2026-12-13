@@ -35,6 +35,9 @@ bash scripts/smoke_security.sh https://markitdown.my.id
 It needs `bash` and `curl` (Linux, macOS, WSL, or Git Bash on Windows). Each check prints `PASS` or `FAIL`; the exit code
 is 1 if anything failed (check with `echo $?`). All lines must be `PASS`. A `FAIL` on a traversal or SSRF line means the
 old, vulnerable version is still serving traffic (the deploy has not finished or the wrong branch was deployed).
+If you run it twice in a row, wait 60 seconds in between: it sends 9 URL-conversion requests and the default limit is
+10 per minute (a `got 429` FAIL is rate limiting, not a security problem). Set `SMOKE_PUBLIC_URL=0` to skip the one check
+that fetches `https://example.com` (needs outbound internet from the server).
 Do not run it against a version that predates the security fixes: its SSRF probes would make that server request
 internal addresses. To try it locally first: `docker compose up -d`, then `bash scripts/smoke_security.sh http://127.0.0.1:8000`.
 
