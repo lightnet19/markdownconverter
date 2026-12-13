@@ -11,6 +11,8 @@ lives in `backend/__init__.py`. Release: bump it, move "Unreleased" below, tag `
   blocked network produced false passes). A 403 from Cloudflare's edge on an SSRF probe is reported as `WARN`, not `FAIL`.
 
 ### Added
+- `docs/RUNBOOK_ROTASI_SECRET_DAN_LOG.md`: step-by-step secret rotation and production log review (Render, Cloudflare)
+  after the path traversal/SSRF findings, with an incident-note template.
 - CI: ESLint (flat config, correctness rules only) for `frontend/js`; `package.json`/`package-lock.json` hold the
   dev-only Node tooling (exact pins, `npm ci --ignore-scripts`), watched by Dependabot. Prettier is intentionally not
   enforced: it would reformat the whole frontend without finding bugs.
