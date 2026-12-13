@@ -173,6 +173,31 @@ def _pdf_fallback_pypdfium2(file_bytes: bytes, filename: str) -> str | None:
         return None
 
 
+def _pdf_requires_password(file_bytes: bytes) -> bool:
+    """True if the PDF is encrypted and cannot be opened with an empty password.
+
+    PDFs protected only by an *owner* password (print/copy restrictions) open with an empty user
+    password and are converted normally, so they are NOT reported as password-protected.
+    """
+    try:
+        from pdfminer.pdfdocument import PDFDocument, PDFPasswordIncorrect
+        from pdfminer.pdfparser import PDFParser
+
+        try:
+            PDFDocument(PDFParser(io.BytesIO(file_bytes)), password="")
+        except PDFPasswordIncorrect:
+            return True
+    except Exception as e:  # noqa: BLE001 - detection is best effort; fall through to generic error
+        log.debug("PDF password probe inconclusive: %s", e)
+    return False
+
+
+PDF_PASSWORD_ERROR = (
+    "This PDF is password-protected. Remove the password (open it in a PDF viewer and save an "
+    "unprotected copy) and try again."
+)
+
+
 def _convert_pdf_with_fallbacks(file_bytes: bytes, filename: str) -> str | None:
     """
     Attempt PDF extraction in order:
@@ -272,6 +297,14 @@ def safe_convert(
 
         # ---- PDF-specific fallback path ----
         if is_pdf:
+            if _pdf_requires_password(file_bytes):
+                log.info("PDF '%s' requires a password", safe_name)
+                return {
+                    "filename": safe_name,
+                    "markdown": None,
+                    "title": None,
+                    "error": PDF_PASSWORD_ERROR,
+                }
             log.info("Attempting PDF fallback converters for '%s'", safe_name)
             fallback_md = _convert_pdf_with_fallbacks(file_bytes, safe_name)
 
@@ -289,7 +322,7 @@ def safe_convert(
                     "markdown": None,
                     "title": None,
                     "error": (
-                        "PDF conversion failed. The file may be encrypted, corrupted, "
+                        "PDF conversion failed. The file may be corrupted "
                         "or image-only (scanned PDF without a text layer). "
                         "See server logs for details."
                     ),

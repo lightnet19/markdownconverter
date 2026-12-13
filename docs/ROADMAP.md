@@ -7,7 +7,6 @@ Completed work is in [`CHANGELOG.md`](../CHANGELOG.md); the remediation plan wit
 
 | Item | Notes |
 |---|---|
-| Dedicated encrypted-PDF detection | Return a clear "password-protected" error instead of a generic failure. |
 | Translate per-file error strings | Request-level errors are translated in the UI; per-file strings are still English. |
 | Pin GitHub Actions and base images by digest | Needs verified SHAs/digests; Dependabot proposes updates meanwhile. |
 | Trivy, gitleaks, eslint/prettier in CI | Add once tool versions can be verified. |
