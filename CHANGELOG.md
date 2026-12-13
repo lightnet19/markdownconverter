@@ -6,6 +6,10 @@ lives in `backend/__init__.py`. Release: bump it, move "Unreleased" below, tag `
 ## [Unreleased]
 
 
+### Fixed
+- `scripts/smoke_security.sh`: the leak checks no longer report `PASS` when the server gave no response at all (a
+  blocked network produced false passes). A 403 from Cloudflare's edge on an SSRF probe is reported as `WARN`, not `FAIL`.
+
 ### Added
 - CI: ESLint (flat config, correctness rules only) for `frontend/js`; `package.json`/`package-lock.json` hold the
   dev-only Node tooling (exact pins, `npm ci --ignore-scripts`), watched by Dependabot. Prettier is intentionally not

@@ -11,18 +11,38 @@
 set -uo pipefail
 BASE="${1:?usage: $0 <base-url>}"
 fail=0
+warned=0
 
 pass() { echo "PASS  $1"; }
 bad()  { echo "FAIL  $1"; fail=1; }
+warn() { echo "WARN  $1"; warned=1; }
 
-# Expect a body NOT to contain a marker
+# Expect a body NOT to contain a marker. No HTTP response at all (code 000: blocked network,
+# DNS failure, TLS error) is a FAIL: an empty body proves nothing.
 no_leak() { # desc, path, marker
-  if curl -s --path-as-is "$BASE$2" | grep -aq "$3"; then bad "$1"; else pass "$1"; fi
+  local tmp code; tmp=$(mktemp)
+  code=$(curl -s -o "$tmp" -w '%{http_code}' --path-as-is "$BASE$2")
+  if [ "$code" = "000" ]; then bad "$1 (no response from server)"
+  elif grep -aq "$3" "$tmp"; then bad "$1"
+  else pass "$1"; fi
+  rm -f "$tmp"
 }
 status_is() { # desc, expected, curl args...
   local desc="$1" want="$2"; shift 2
   local got; got=$(curl -s -o /dev/null -w '%{http_code}' --path-as-is "$@")
   if [ "$got" = "$want" ]; then pass "$desc"; else bad "$desc (got $got, want $want)"; fi
+}
+# Like status_is, but a 403 from Cloudflare's edge (WAF) counts as a WARN: the request never reached
+# the app, so the app-level rejection is NOT verified here (CI and local runs cover it).
+status_is_edge_ok() { # desc, expected, curl args...
+  local desc="$1" want="$2"; shift 2
+  local hdr; hdr=$(mktemp)
+  local got; got=$(curl -s -o /dev/null -D "$hdr" -w '%{http_code}' --path-as-is "$@")
+  if [ "$got" = "$want" ]; then pass "$desc"
+  elif [ "$got" = "403" ] && grep -aiq '^server: cloudflare' "$hdr"; then
+    warn "$desc (blocked by the Cloudflare edge before reaching the app)"
+  else bad "$desc (got $got, want $want)"; fi
+  rm -f "$hdr"
 }
 
 no_leak "traversal %2e%2e -> /etc/passwd"  "/%2e%2e/%2e%2e/%2e%2e/%2e%2e/etc/passwd" "root:"
@@ -33,7 +53,7 @@ status_is "frontend index served" 200 "$BASE/"
 
 for u in "http://user@127.0.0.1/" "http://0/" "http://169.254.169.254/latest/meta-data/" \
          "http://[::1]/" "http://2130706433/" "http://localhost./"; do
-  status_is "SSRF blocked: $u" 422 -X POST "$BASE/api/convert/url" \
+  status_is_edge_ok "SSRF blocked: $u" 422 -X POST "$BASE/api/convert/url" \
     -H 'Content-Type: application/json' -d "{\"url\":\"$u\"}"
 done
 
@@ -57,4 +77,8 @@ fi
 
 if curl -s "$BASE/index.html" | grep -q "cdn.jsdelivr.net"; then bad "no third-party CDN scripts"; else pass "no third-party CDN scripts"; fi
 
+if [ "$warned" = 1 ]; then
+  echo "NOTE  WARN lines mean an edge WAF answered instead of the app. The probe was blocked, but the app's own"
+  echo "      rejection of that input was not exercised against this host."
+fi
 exit $fail
