@@ -24,6 +24,9 @@ Settings that matter on Render:
 | `CSP_ENFORCE` | `false` first, then `true` | Roll out CSP in report-only mode, check the browser console, then enforce |
 | `ENABLE_HSTS` | `true` once HTTPS works | |
 
+After the first deploy that contains the SEC-01/SEC-02 fixes, also follow
+[`RUNBOOK_ROTASI_SECRET_DAN_LOG.md`](RUNBOOK_ROTASI_SECRET_DAN_LOG.md) (secret rotation and log review).
+
 ### Post-deploy smoke test
 
 After every deployment (and only once the new version is live), run from the repository root:
