@@ -1,6 +1,6 @@
 # ===================================================================
 # CI — Markdown Converter
-# Jobs: lint, test (coverage), security, docker (build + smoke), e2e (browser)
+# Jobs: lint, test (coverage), security, secrets (gitleaks), docker (build + smoke + Trivy), e2e (browser)
 # ===================================================================
 name: CI
 
@@ -79,6 +79,27 @@ jobs:
         run: bandit -r backend -ll
       - name: pip-audit (known vulnerabilities in locked dependencies)
         run: pip-audit -r backend/requirements.txt --no-deps --disable-pip
+      - name: Build Trivy (pinned by digest in .github/tools/trivy/Dockerfile)
+        run: docker build -q -t trivy:ci .github/tools/trivy
+      - name: Trivy config scan (Dockerfile and compose misconfigurations)
+        run: |
+          docker run --rm -v "$PWD:/work:ro" trivy:ci config \
+            --severity HIGH,CRITICAL --exit-code 1 --ignorefile /work/.trivyignore \
+            --skip-dirs /work/.github/tools /work
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # scan the full history, not only the tip
+      - name: Build gitleaks (pinned by digest in .github/tools/gitleaks/Dockerfile)
+        run: docker build -q -t gitleaks:ci .github/tools/gitleaks
+      - name: gitleaks (secrets in the full git history)
+        run: |
+          docker run --rm -v "$PWD:/repo" \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            gitleaks:ci git /repo --config /repo/.gitleaks.toml --redact --no-banner --verbose
 
   docker:
     needs: lint
@@ -87,6 +108,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build image
         run: docker build -t markdownconverter:ci .
+      - name: Trivy image scan (fixed HIGH/CRITICAL vulnerabilities and embedded secrets)
+        run: |
+          docker build -q -t trivy:ci .github/tools/trivy
+          docker save markdownconverter:ci -o "$RUNNER_TEMP/image.tar"
+          docker run --rm -v "$RUNNER_TEMP:/scan:ro" -v "$PWD:/work:ro" trivy:ci image \
+            --input /scan/image.tar --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --ignorefile /work/.trivyignore --no-progress
       - name: Validate compose files
         run: |
           docker compose -f compose.yaml config -q

@@ -12,3 +12,4 @@ mypy>=1.15
 bandit>=1.8
 pip-audit>=2.9
 axe-playwright-python>=0.1.4
+pyyaml>=6.0

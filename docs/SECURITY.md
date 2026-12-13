@@ -21,7 +21,7 @@ URL and the content behind it, every request header. Main threats and the contro
 | Resource exhaustion (big/zip-bomb/slow files) | Body/file caps, ZIP and PDF limits, worker timeout with kill, semaphore, rate limits |
 | Event-loop starvation | Conversion off the loop in worker processes |
 | Secret leakage | Keys in `sessionStorage` by default; never logged or stored server-side; logs exclude content, names, IPs |
-| Supply chain | Hash-locked requirements, Dependabot, `pip-audit` and `bandit` in CI, vendored JS with recorded hashes |
+| Supply chain | Hash-locked requirements, Dependabot, `pip-audit`, `bandit`, gitleaks (full git history) and Trivy (config + built image) in CI, vendored JS with recorded hashes |
 | Third-party data flows | Audio transcription off by default; see [privacy page](../frontend/privacy.html) |
 
 DNS rebinding for URL conversion is closed by connection pinning (`security/url_guard.py`): the host is resolved once at

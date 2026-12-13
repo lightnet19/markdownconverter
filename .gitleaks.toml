@@ -1,0 +1,18 @@
+# gitleaks configuration (CI job "secrets" scans the full git history).
+title = "markdownconverter"
+
+[extend]
+useDefault = true
+
+# Fake keys that tests and the smoke script send on purpose. Both the path AND the pattern must match,
+# so a real-looking secret added to a test file is still reported.
+[[allowlists]]
+description = "Fake LLM keys used by tests, the smoke script and the audit document (its older revisions embedded the smoke script)"
+condition = "AND"
+paths = ['''^tests/''', '''^scripts/smoke_security\.sh$''', '''^docs/AUDIT_DAN_RENCANA_PERBAIKAN\.md$''']
+regexes = ['''sk-(test|other|should)[A-Za-z0-9-]*''']
+
+# High-entropy content that is not a secret: minified vendored libraries, fonts, hash-pinned lock files.
+[[allowlists]]
+description = "Vendored libraries, fonts and hash-pinned requirement locks"
+paths = ['''^frontend/vendor/''', '''^frontend/fonts/''', '''^backend/requirements.*\.txt$''']

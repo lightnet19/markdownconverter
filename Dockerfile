@@ -20,6 +20,11 @@ RUN python -m venv /opt/venv \
 
 # --- Runtime ---
 FROM python:3.12-slim
+# The base image lags behind Debian security updates (Trivy flags fixed HIGH CVEs in libc, openssl, zstd).
+# Upgrade OS packages at build time; this makes the build depend on the Debian mirror's state on purpose.
+RUN apt-get update \
+ && apt-get -y --no-install-recommends upgrade \
+ && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r app && useradd -r -g app -d /app -s /usr/sbin/nologin app
 COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app

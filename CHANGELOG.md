@@ -7,6 +7,12 @@ lives in `backend/__init__.py`. Release: bump it, move "Unreleased" below, tag `
 
 
 ### Added
+- CI: gitleaks scans the full git history and Trivy scans Dockerfile/compose configuration and the built image
+  (fixed HIGH/CRITICAL vulnerabilities, embedded secrets). Both run from images pinned by tag and digest
+  (`.github/tools/*/Dockerfile`, updated by Dependabot) rather than third-party actions. Config: `.gitleaks.toml`,
+  `.trivyignore`. `pyyaml` is now a declared dev dependency (used by the CI-config tests).
+- Docker image: the runtime stage upgrades OS packages at build time (Trivy found 9 fixed HIGH CVEs in Debian
+  packages of the base image: libc, openssl, zstd). Python packages had none.
 - Per-file and URL errors are translated (EN/ID/JA/AR/ZH). Failed results now carry `error_code` (and `error_params`)
   next to the unchanged English `error`; request-level URL validation errors carry the same codes
   (`{"error": {"code", "message", "params"}}`). Codes are listed in `backend/error_codes.py`, and tests keep the

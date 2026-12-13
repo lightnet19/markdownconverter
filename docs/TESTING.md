@@ -31,5 +31,10 @@ ruff format --check backend tests && ruff check backend tests && mypy backend
 bash scripts/check_js.sh                          # node --check on frontend/js/*.js
 ```
 
+CI also runs gitleaks (full history, config in `.gitleaks.toml`) and Trivy (Dockerfile/compose config and the built
+image; ignores go in `.trivyignore` with a reason). Both run from images pinned by digest in `.github/tools/*/Dockerfile`,
+not from marketplace actions; Dependabot proposes updates. A finding is fixed, not ignored: add an ID to
+`.trivyignore` only with a comment on why it does not apply and when to revisit it.
+
 Set `E2E_CHROMIUM=/path/to/chromium` if Playwright's own browser is not installed. Never skip or loosen a failing test to
 get CI green; fix the cause. After deploying, run `scripts/smoke_security.sh <base-url>`.
