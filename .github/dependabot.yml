@@ -7,6 +7,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # Dependabot's pip-compile cannot resolve requirements-ocr.in (constraint file with hashes) when
+      # bumping this package and the job fails. Bump it manually: edit requirements-ocr.in, then run
+      # scripts/compile_requirements.sh.
+      - dependency-name: "pymupdf"
   - package-ecosystem: github-actions
     directory: /
     schedule:
