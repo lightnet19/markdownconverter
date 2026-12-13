@@ -25,6 +25,8 @@ COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
 COPY --chown=app:app backend/ backend/
 COPY --chown=app:app frontend/ frontend/
+# Licence texts travel with the image (it contains third-party software).
+COPY LICENSE THIRD_PARTY_NOTICES.md /licenses/
 
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
