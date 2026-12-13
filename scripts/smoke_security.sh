@@ -3,7 +3,8 @@
 # Usage: bash scripts/smoke_security.sh https://your-domain   (or http://127.0.0.1:8000)
 # The script sends 9 URL-conversion requests; the default limit is 10 per minute per IP, so wait
 # 60 seconds before running it again or you will see spurious FAIL (HTTP 429) lines.
-# Set SMOKE_PUBLIC_URL=0 to skip the check that fetches https://example.com.
+# Set SMOKE_PUBLIC_URL=0 to skip the check that fetches https://example.com (it waits up to 90 s by default,
+# SMOKE_URL_TIMEOUT=<seconds> changes that; the first conversion after a deploy is slow).
 # Needs bash and curl (Linux, macOS, WSL, or Git Bash on Windows). Prints PASS/FAIL per check and
 # exits 1 if any check fails.
 # Run it only AFTER the fixed version is deployed: against a vulnerable version, the SSRF probes
@@ -67,7 +68,9 @@ status_is "LLM base URL (non-allowlisted) rejected" 422 -X POST "$BASE/api/conve
 # Positive check: a real public page still converts (guards against over-blocking by DNS pinning).
 # Needs outbound internet from the server; skip with SMOKE_PUBLIC_URL=0 (e.g. offline CI).
 if [ "${SMOKE_PUBLIC_URL:-1}" != "0" ]; then
-  if curl -s -m 40 -X POST "$BASE/api/convert/url" -H 'Content-Type: application/json' \
+  # The first conversion after a deploy starts the worker processes and loads models: ~36 s was seen in
+  # production logs on a small plan, so allow 90 s (override with SMOKE_URL_TIMEOUT).
+  if curl -s -m "${SMOKE_URL_TIMEOUT:-90}" -X POST "$BASE/api/convert/url" -H 'Content-Type: application/json' \
        -d '{"url":"https://example.com"}' | grep -q '"error":null'; then
     pass "public URL conversion works"
   else

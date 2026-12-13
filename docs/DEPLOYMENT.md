@@ -43,7 +43,8 @@ nothing about security, fix the connection and run it again. A `WARN` means an e
 before it reached the app: the request was refused, but the app's own rejection of that input was not verified against
 your host (CI and local runs cover it). Exit code stays 0 with only `WARN` lines.
 If you run it twice in a row, wait 60 seconds in between: it sends 9 URL-conversion requests and the default limit is
-10 per minute (a `got 429` FAIL is rate limiting, not a security problem). Set `SMOKE_PUBLIC_URL=0` to skip the one check
+10 per minute (a `got 429` FAIL is rate limiting, not a security problem). The public-URL check waits up to 90 s (the first conversion after a deploy starts the workers and can take ~35 s on a small
+plan); `SMOKE_URL_TIMEOUT=<seconds>` changes that. Set `SMOKE_PUBLIC_URL=0` to skip the one check
 that fetches `https://example.com` (needs outbound internet from the server).
 Do not run it against a version that predates the security fixes: its SSRF probes would make that server request
 internal addresses. To try it locally first: `docker compose up -d`, then `bash scripts/smoke_security.sh http://127.0.0.1:8000`.

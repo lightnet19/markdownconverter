@@ -7,6 +7,8 @@ lives in `backend/__init__.py`. Release: bump it, move "Unreleased" below, tag `
 
 
 ### Fixed
+- `scripts/smoke_security.sh`: the public-URL check waits up to 90 s (was 40 s; the first conversion after a deploy took ~36 s
+  in production). `SMOKE_URL_TIMEOUT` overrides it.
 - `scripts/smoke_security.sh`: the leak checks no longer report `PASS` when the server gave no response at all (a
   blocked network produced false passes). A 403 from Cloudflare's edge on an SSRF probe is reported as `WARN`, not `FAIL`.
 
