@@ -44,13 +44,13 @@ Aplikasi berfungsi untuk alur dasar (unggah dokumen → Markdown → pratinjau/u
 
 **Tiga temuan paling mendesak:**
 
-1. **Path traversal → pembacaan file sembarang (SEC-01, Kritis).** Rute catch-all `GET /{path:path}` di `backend/app.py:135-141` menggabungkan input pengguna ke `os.path.join` tanpa normalisasi. Permintaan `GET /%2e%2e/%2e%2e/%2e%2e/%2e%2e/etc/passwd` mengembalikan isi `/etc/passwd`; `GET /%2e%2e/backend/app.py` mengembalikan kode sumber. Terverifikasi dengan `uvicorn` + `curl --path-as-is`.
-2. **SSRF pada konversi URL (SEC-02, Kritis).** Validator `validate_url` berbasis regex mudah dilewati. `http://user@127.0.0.1:8765/api/health` dan `http://0:8765/api/health` berhasil membuat server mengambil endpoint internalnya sendiri. Alamat metadata cloud `169.254.169.254`, IPv6 (`[::1]`, `[fd00::1]`), notasi desimal/heksadesimal, dan redirect tidak diblokir.
+1. **Path traversal → pembacaan file sembarang (SEC-01, Kritis).** Rute catch-all `GET /{path:path}` di `backend/app.py:135-141` menggabungkan input pengguna ke `os.path.join` tanpa normalisasi. Dengan path yang memuat urutan naik-direktori (dalam bentuk ter-*encode*), server mengembalikan isi berkas di luar folder `frontend/`, termasuk berkas sistem dan kode sumber backend. Terverifikasi secara lokal dengan `uvicorn` + `curl`; detail permintaan sengaja tidak dicantumkan.
+2. **SSRF pada konversi URL (SEC-02, Kritis).** Validator `validate_url` berbasis regex mudah dilewati: server berhasil dibuat mengambil endpoint internalnya sendiri lewat beberapa penulisan alternatif alamat (userinfo di URL, bentuk singkat, notasi bilangan, IPv6, huruf besar/titik akhir pada hostname). Alamat metadata cloud, rentang jaringan privat, dan redirect ke alamat internal juga tidak diblokir.
 3. **SSRF kedua lewat header `X-LLM-Base-URL` (SEC-03, Kritis).** Header ini diteruskan langsung ke klien OpenAI tanpa validasi apa pun, sehingga server dapat dipaksa mengirim permintaan (berikut API key dari pengguna) ke host sembarang, termasuk jaringan internal.
 
 **Temuan tinggi lain yang berdampak langsung pada pengguna:**
 
-- **XSS tersimpan (SEC-04).** Hasil Markdown dirender dengan `marked.parse()` tanpa sanitasi lalu dimasukkan ke `innerHTML`. File `.md`/`.txt`/`.csv` berisi `<img src=x onerror=…>` diteruskan apa adanya oleh markitdown. Payload juga tersimpan di riwayat `localStorage`, dan API key LLM yang ada di `localStorage` ikut bisa dicuri.
+- **XSS tersimpan (SEC-04).** Hasil Markdown dirender dengan `marked.parse()` tanpa sanitasi lalu dimasukkan ke `innerHTML`. File `.md`/`.txt`/`.csv` yang berisi HTML aktif (misalnya elemen gambar dengan *event handler*) diteruskan apa adanya oleh markitdown. Muatan itu juga tersimpan di riwayat `localStorage`, dan API key LLM yang ada di `localStorage` ikut bisa dicuri.
 - **Event loop terblokir (REL-01).** Konversi sinkron dijalankan di dalam handler `async`. Saat berkas CSV 8,7 MB dikonversi, latensi `GET /api/health` naik dari **6 ms menjadi 4.143 ms**. Satu pengguna dapat membekukan seluruh layanan.
 - **CI selalu merah (QA-01).** Tujuh *run* GitHub Actions terakhir di `main` (`e4b358a` s.d. `f41ab9f`) berstatus *failure*. Job `test` bergantung pada job `lint` yang gagal (3 galat ruff, 3 berkas belum diformat, 3 galat mypy), sehingga **tes tidak pernah dijalankan di CI**.
 - **Fitur "LLM API key pengguna" tidak berfungsi di produksi (REL-05).** Image Docker hanya memasang `requirements.txt`; paket `openai` dan `markitdown-ocr` tidak ada. Kegagalan impor ditangkap diam-diam, dan pengguna mengira OCR aktif.
@@ -143,15 +143,7 @@ Format setiap temuan: **ID · Judul · Keparahan**, lalu Lokasi, Bukti, Dampak, 
       if os.path.isfile(file_path):
           return FileResponse(file_path)
   ```
-- **Bukti (terverifikasi):**
-  ```
-  $ curl -s --path-as-is "http://127.0.0.1:8765/%2e%2e/%2e%2e/%2e%2e/%2e%2e/etc/passwd"
-  root:x:0:0:root:/root:/bin/bash
-  $ curl -s --path-as-is "http://127.0.0.1:8765/..%2f..%2f..%2f..%2fetc%2fpasswd"
-  root:x:0:0:root:/root:/bin/bash
-  $ curl -s --path-as-is "http://127.0.0.1:8765/%2e%2e/backend/app.py"
-  import logging ...
-  ```
+- **Bukti (terverifikasi secara lokal):** permintaan GET dengan path berisi urutan naik-direktori ter-*encode* (dua bentuk *encoding* berbeda) mengembalikan isi berkas sistem (`/etc/passwd`) dan kode sumber backend, bukan 404. Tes regresinya ada di `tests/test_security.py` dan `scripts/smoke_security.sh`.
 - **Dampak:** Penyerang anonim dapat membaca berkas apa pun yang bisa dibaca proses `appuser`: kode sumber, `/etc/*`, berkas konfigurasi, dan berkas `.env` bila ikut terpasang lewat volume. `/proc/self/environ` kebetulan mengembalikan konten kosong karena ukuran stat-nya 0, tetapi ini tidak boleh dianggap sebagai pengaman.
 - **Catatan tambahan:** Rute catch-all juga menelan semua `GET /api/<tidak-ada>` dan menjawabnya dengan `200 index.html` (terverifikasi: `GET /api/nonexistent → 200`). Akibatnya galat klien tersamarkan dan perilaku API menjadi ambigu.
 - **Rekomendasi:** Hapus rute catch-all dan rute `/static`. Sajikan frontend dengan `StaticFiles(directory=..., html=True)` yang di-*mount* di `/` setelah semua router API. `StaticFiles` sudah memvalidasi `commonpath`. Tambahkan handler 404 JSON untuk prefiks `/api`.
@@ -160,20 +152,21 @@ Format setiap temuan: **ID · Judul · Keparahan**, lalu Lokasi, Bukti, Dampak, 
 - **Lokasi:** `backend/utils.py:36-67` (`BLOCKED_HOSTS` didefinisikan tetapi tidak pernah dipakai; `_INTERNAL_IP_PATTERN` berbasis regex; `host = parsed.netloc.split(":")[0]`).
 - **Bukti (terverifikasi):**
 
-  | URL masukan | Hasil validator | Hasil nyata |
+  | Kelas masukan | Hasil validator | Hasil nyata |
   |---|---|---|
-  | `http://user@127.0.0.1:8765/api/health` | Lolos | Server mengambil `/api/health` miliknya sendiri |
-  | `http://0:8765/api/health` | Lolos | Server mengambil `/api/health` miliknya sendiri |
-  | `http://169.254.169.254/latest/meta-data/` | Lolos | Endpoint metadata cloud (AWS/GCP/Azure) |
-  | `http://metadata.google.internal/` | Lolos | Metadata GCP |
-  | `http://[::1]/`, `http://[::ffff:127.0.0.1]/`, `http://[fd00::1]/` | Lolos | Loopback/ULA IPv6 |
-  | `http://2130706433/`, `http://0x7f000001/` | Lolos | 127.0.0.1 dalam notasi desimal/heksadesimal |
-  | `http://LOCALHOST/`, `http://localhost./` | Lolos | Perbandingan peka huruf besar dan titik akhir |
-  | `http://100.64.0.1/` | Lolos | CGNAT (sering dipakai jaringan internal PaaS) |
-  | `http://127.0.0.1.nip.io/` | Diblokir | Kebetulan cocok regex; DNS publik ke IP privat lain (mis. `10-0-0-1.nip.io`) tetap lolos |
+  | Alamat loopback dengan *userinfo* di URL | Lolos | Server mengambil endpoint miliknya sendiri |
+  | Bentuk singkat alamat loopback (satu oktet) | Lolos | Server mengambil endpoint miliknya sendiri |
+  | Alamat endpoint metadata cloud (link-local) | Lolos | Kredensial IAM berpotensi terbaca (AWS/GCP/Azure) |
+  | Nama host metadata internal milik penyedia cloud | Lolos | Metadata cloud |
+  | Loopback/ULA/IPv4-mapped dalam notasi IPv6 | Lolos | Layanan lokal dan jaringan internal |
+  | Loopback dalam notasi bilangan desimal/heksadesimal | Lolos | Layanan lokal |
+  | `localhost` dengan huruf besar atau titik akhir | Lolos | Perbandingan peka huruf besar dan titik akhir |
+  | Rentang CGNAT `100.64.0.0/10` | Lolos | Jaringan internal PaaS |
+  | Hostname publik yang di-resolve ke IP privat | Lolos | Tidak ada resolusi DNS pada validator lama |
+  | Nama host yang kebetulan memuat IP loopback | Diblokir | Kebetulan cocok regex; hostname serupa dengan IP privat lain tetap lolos |
 - **Akar masalah tambahan:**
   1. Tidak ada resolusi DNS, sehingga hostname publik yang di-resolve ke IP privat lolos, termasuk lewat DNS rebinding.
-  2. `requests.Session` bawaan markitdown mengikuti redirect, sehingga URL publik yang me-redirect ke `http://169.254.169.254` lolos.
+  2. `requests.Session` bawaan markitdown mengikuti redirect, sehingga URL publik yang me-redirect ke alamat internal (termasuk metadata cloud) lolos.
   3. `session.get()` di markitdown (`_markitdown.py:554`) dipanggil **tanpa timeout**. `asyncio.wait_for` hanya membatalkan *await*, sementara thread tetap berjalan (lihat REL-02).
   4. Tidak ada batas ukuran respons.
 - **Dampak:** Pemindaian port/jaringan internal, pencurian kredensial IAM dari metadata cloud, dan akses ke layanan admin internal. Hasilnya dikembalikan utuh ke penyerang sebagai Markdown.
@@ -190,12 +183,7 @@ Format setiap temuan: **ID · Judul · Keparahan**, lalu Lokasi, Bukti, Dampak, 
 
 #### SEC-04 · Stored/DOM XSS pada pratinjau Markdown · **Tinggi**
 - **Lokasi:** `frontend/js/app.js:557-563` (`editorPreview.innerHTML = marked.parse(md, …)`), `app.js:462` (`urlStatus.innerHTML = '❌ ' + err.message`), `app.js:145` (template riwayat).
-- **Bukti (terverifikasi):**
-  ```
-  x.md  → <img src=x onerror=alert(document.domain)>
-  x.txt → <img src=x onerror=alert(document.domain)>
-  x.csv → | <img src=x onerror=alert(document.domain)> |
-  ```
+- **Bukti (terverifikasi di Chromium):** berkas `.md`, `.txt`, dan `.csv` yang berisi HTML aktif dengan *event handler* dirender sebagai HTML hidup di pratinjau, sehingga skrip berjalan. Tes e2e Playwright memastikan perbaikannya.
   Konverter teks/CSV/Markdown meneruskan HTML mentah. `marked` (tanpa opsi sanitasi sejak v5) merendernya sebagai HTML aktif. Konversi URL juga rentan: markitdown mengirim header `Accept: text/markdown` sehingga server yang menjawab Markdown akan diteruskan apa adanya.
 - **Dampak:** Eksekusi JavaScript di origin aplikasi ketika pengguna mengonversi dokumen/URL dari pihak lain, yang merupakan kasus penggunaan utama aplikasi ini. Payload **persisten** di riwayat `localStorage` dan dapat mencuri `markitdown-llm-key`.
 - **Rekomendasi:** Sanitasi dengan DOMPurify setelah `marked.parse`, ganti semua `innerHTML` berisi data dinamis menjadi `textContent`/DOM API, terapkan CSP ketat (SEC-07), dan *pin* serta *vendor* library (SEC-05).
