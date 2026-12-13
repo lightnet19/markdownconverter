@@ -17,7 +17,7 @@ from . import config
 from .deps import get_custom_markitdown, get_markitdown, init_markitdown
 from .security.llm_config import LLMConfig
 from .security.url_guard import ResponseTooLargeError, UnsafeURLError
-from .utils import ConversionResult, safe_convert
+from .utils import ConversionResult, error_fields, safe_convert
 
 log = logging.getLogger("markitdown")
 
@@ -91,7 +91,12 @@ def convert_url_task(url: str, llm: LLMConfig | None) -> dict[str, Any]:
         result = md.convert_uri(url)
         return {"url": url, "markdown": result.markdown, "title": result.title, "error": None}
     except (UnsafeURLError, ResponseTooLargeError) as e:
-        return {"url": url, "markdown": None, "title": None, "error": str(e)}
+        return {
+            "url": url,
+            "markdown": None,
+            "title": None,
+            **error_fields(e.code, str(e), **getattr(e, "params", {})),
+        }
     except Exception:
         # Details go to the log only: raw network errors would let callers probe internal hosts.
         log.exception("URL conversion failed for %s", url)
@@ -99,5 +104,5 @@ def convert_url_task(url: str, llm: LLMConfig | None) -> dict[str, Any]:
             "url": url,
             "markdown": None,
             "title": None,
-            "error": "Could not fetch or convert this URL",
+            **error_fields("URL_FAILED", "Could not fetch or convert this URL"),
         }

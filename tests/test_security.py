@@ -234,8 +234,10 @@ def test_error_schema_unified(client):
     err = resp.json()["error"]
     assert err["code"] == "VALIDATION_ERROR"
     assert err["request_id"] and err["request_id"] != "-"
+    # A rejected URL reports a specific, translatable code (still HTTP 422).
     resp = client.post("/api/convert/url", json={"url": "http://127.0.0.1/"})
-    assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "URL_NON_PUBLIC"
 
 
 def test_url_fetch_error_does_not_leak_details(client, monkeypatch, fake_dns):

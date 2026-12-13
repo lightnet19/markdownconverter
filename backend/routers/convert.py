@@ -9,11 +9,14 @@ from pydantic import BaseModel, Field
 
 from .. import config
 from ..deps import get_ocr_status, ocr_available
+from ..errors import CodedHTTPException
 from ..ratelimit import consume_file_quota
 from ..security.llm_config import InvalidLLMConfigError, LLMConfig, parse_llm_config
 from ..utils import (
     REQUEST_TIMEOUT,
     ConversionResult,
+    error_fields,
+    failed_result,
     sanitize_filename,
     validate_url,
 )
@@ -90,13 +93,11 @@ async def convert_file(
         try:
             content = await read_limited(file, config.MAX_FILE_SIZE)
         except FileTooLargeError:
+            max_mb = config.MAX_FILE_SIZE // (1024 * 1024)
             results.append(
-                {
-                    "filename": filename,
-                    "markdown": None,
-                    "title": None,
-                    "error": f"File too large (max {config.MAX_FILE_SIZE // (1024 * 1024)}MB)",
-                }
+                failed_result(
+                    filename, "FILE_TOO_LARGE", f"File too large (max {max_mb}MB)", max_mb=max_mb
+                )
             )
             continue
 
@@ -107,20 +108,19 @@ async def convert_file(
                 )
         except ConversionTimeoutError:
             log.warning("Conversion timed out for '%s'", filename)
-            result = {
-                "filename": filename,
-                "markdown": None,
-                "title": None,
-                "error": f"Conversion timed out after {config.CONVERT_TIMEOUT}s",
-            }
+            result = failed_result(
+                filename,
+                "TIMEOUT",
+                f"Conversion timed out after {config.CONVERT_TIMEOUT}s",
+                seconds=config.CONVERT_TIMEOUT,
+            )
         except WorkerCrashedError:
             log.error("Conversion worker crashed on '%s'", filename)
-            result = {
-                "filename": filename,
-                "markdown": None,
-                "title": None,
-                "error": "Conversion failed: the file could not be processed safely.",
-            }
+            result = failed_result(
+                filename,
+                "WORKER_CRASHED",
+                "Conversion failed: the file could not be processed safely.",
+            )
         results.append(result)
 
     return results
@@ -147,7 +147,9 @@ async def convert_url(
     try:
         url = validate_url(request.url)
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e)) from e
+        raise CodedHTTPException(
+            422, str(e), getattr(e, "code", "VALIDATION_ERROR"), getattr(e, "params", None)
+        ) from e
 
     llm = _llm_config(x_llm_api_key, x_llm_base_url, x_llm_model)
 
@@ -159,7 +161,9 @@ async def convert_url(
             "url": url,
             "markdown": None,
             "title": None,
-            "error": f"Request timed out after {REQUEST_TIMEOUT}s",
+            **error_fields(
+                "TIMEOUT", f"Request timed out after {REQUEST_TIMEOUT}s", seconds=REQUEST_TIMEOUT
+            ),
         }
     except WorkerCrashedError:
         log.error("Conversion worker crashed on URL %s", url)
@@ -167,7 +171,9 @@ async def convert_url(
             "url": url,
             "markdown": None,
             "title": None,
-            "error": "Conversion failed: the document could not be processed safely.",
+            **error_fields(
+                "WORKER_CRASHED", "Conversion failed: the document could not be processed safely."
+            ),
         }
 
 

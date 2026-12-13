@@ -3,7 +3,9 @@
    =================================================================== */
 
 import { $, $$, escapeHtml, showToast, showTopLoader, hideTopLoader, makeRovingTabs, selectTab } from './ui.js';
-import { limits, loadServerInfo, errorMessage, llmHeaders, nameForUrlResult } from './api.js';
+import {
+  limits, loadServerInfo, errorMessage, resultErrorText, llmHeaders, nameForUrlResult,
+} from './api.js';
 import { getHistory, saveToHistory, clearHistory } from './history.js';
 import { renderPreview, renderError } from './preview.js';
 import { initShortcuts, modLabel } from './shortcuts.js';
@@ -443,7 +445,11 @@ urlConvertBtn.addEventListener('click', async () => {
     });
     const result = await resp.json().catch(() => null);
     if (!resp.ok || !result || result.error) {
-      throw new Error(errorMessage(result, 'Conversion failed'));
+      throw new Error(
+        result && typeof result.error === 'string'
+          ? resultErrorText(result)
+          : errorMessage(result, 'Conversion failed'),
+      );
     }
 
     result.filename = nameForUrlResult(result, url);
@@ -523,7 +529,7 @@ function showResult(idx) {
   if (!r) return;
   if (r.error) {
     editorTextarea.value = '';
-    renderError(editorPreview, r.error);
+    renderError(editorPreview, resultErrorText(r));
   } else {
     editorTextarea.value = r.markdown || '';
     renderPreview(editorPreview, r.markdown || '');

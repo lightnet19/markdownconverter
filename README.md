@@ -187,6 +187,12 @@ curl -X POST http://localhost:8000/api/convert/url \
   -d '{"url": "https://example.com/article"}'
 ```
 
+### Format galat per berkas
+
+Hasil yang gagal berisi `error` (teks Inggris, stabil untuk klien API) serta `error_code` dan, bila perlu,
+`error_params` (mis. `{"max_mb": 50}`). Frontend menerjemahkan `error_code` ke bahasa yang dipilih; daftar kode ada
+di `backend/error_codes.py`. Hasil yang berhasil tidak memuat kedua kunci itu.
+
 ---
 
 ## 🛠️ Tech Stack

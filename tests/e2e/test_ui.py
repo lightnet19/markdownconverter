@@ -130,6 +130,21 @@ def test_input_tabs_follow_arrow_keys(page):
     assert page.is_visible("#urlInput")
 
 
+def test_per_file_error_is_shown_in_the_selected_language(page):
+    from pathlib import Path
+
+    data = (Path(__file__).parents[1] / "test_files" / "encrypted_aes256.pdf").read_bytes()
+    page.evaluate("localStorage.setItem('markitdown-lang', 'id')")
+    page.reload()
+    page.wait_for_function("document.documentElement.lang === 'id'")
+    _upload(page, "locked.pdf", data, "application/pdf")
+    page.wait_for_selector(".error-message")
+    text = page.inner_text(".error-message")
+    assert "dilindungi kata sandi" in text
+    assert "password-protected" not in text
+    page.evaluate("localStorage.setItem('markitdown-lang', 'en')")
+
+
 def test_arabic_switches_to_rtl(page):
     page.evaluate("localStorage.setItem('markitdown-lang', 'ar')")
     page.reload()
