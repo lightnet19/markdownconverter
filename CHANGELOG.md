@@ -7,6 +7,9 @@ lives in `backend/__init__.py`. Release: bump it, move "Unreleased" below, tag `
 
 
 ### Added
+- CI: ESLint (flat config, correctness rules only) for `frontend/js`; `package.json`/`package-lock.json` hold the
+  dev-only Node tooling (exact pins, `npm ci --ignore-scripts`), watched by Dependabot. Prettier is intentionally not
+  enforced: it would reformat the whole frontend without finding bugs.
 - CI: gitleaks scans the full git history and Trivy scans Dockerfile/compose configuration and the built image
   (fixed HIGH/CRITICAL vulnerabilities, embedded secrets). Both run from images pinned by tag and digest
   (`.github/tools/*/Dockerfile`, updated by Dependabot) rather than third-party actions. Config: `.gitleaks.toml`,

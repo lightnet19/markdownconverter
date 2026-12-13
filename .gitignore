@@ -41,3 +41,6 @@ recover_all.py
 .coverage
 .coverage.*
 htmlcov/
+
+# Node dev tooling
+node_modules/

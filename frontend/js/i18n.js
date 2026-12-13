@@ -745,7 +745,7 @@ window.I18N = {
       const key = el.getAttribute('data-i18n');
       const varsStr = el.getAttribute('data-i18n-vars');
       let vars = null;
-      try { vars = varsStr ? JSON.parse(varsStr) : null; } catch (_) {}
+      try { vars = varsStr ? JSON.parse(varsStr) : null; } catch (_) { /* malformed data-i18n-vars: leave vars unset */ }
 
       if (el.tagName === 'INPUT' && el.type === 'text') {
         el.placeholder = this.t(key, vars);

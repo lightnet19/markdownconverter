@@ -64,3 +64,16 @@ def test_runtime_image_upgrades_os_packages_before_dropping_privileges():
     assert "rm -rf /var/lib/apt/lists/*" in runtime
     # Package upgrades need root, so they must come before the unprivileged USER line.
     assert runtime.index("apt-get") < runtime.index("USER app")
+
+
+def test_eslint_tooling_is_exactly_pinned_and_locked():
+    import json
+
+    pkg = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+    assert pkg["private"] is True
+    for name, version in pkg["devDependencies"].items():
+        assert re.fullmatch(r"\d+\.\d+\.\d+", version), (name, version)
+    assert (ROOT / "package-lock.json").is_file()
+    assert (ROOT / "eslint.config.js").is_file()
+    text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "npm ci --ignore-scripts" in text and "npm run lint:js" in text

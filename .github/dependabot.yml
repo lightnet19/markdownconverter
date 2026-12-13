@@ -12,6 +12,10 @@ updates:
       # bumping this package and the job fails. Bump it manually: edit requirements-ocr.in, then run
       # scripts/compile_requirements.sh.
       - dependency-name: "pymupdf"
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
   - package-ecosystem: github-actions
     directory: /
     schedule:

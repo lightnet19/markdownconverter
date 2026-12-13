@@ -40,6 +40,14 @@ jobs:
         run: mypy backend/
       - name: JavaScript syntax
         run: scripts/check_js.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: ESLint (frontend/js)
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run lint:js
       - name: Lock files are up to date
         run: |
           pip install uv==0.13.15
