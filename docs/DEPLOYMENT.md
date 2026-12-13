@@ -35,6 +35,10 @@ bash scripts/smoke_security.sh https://markitdown.my.id
 It needs `bash` and `curl` (Linux, macOS, WSL, or Git Bash on Windows). Each check prints `PASS` or `FAIL`; the exit code
 is 1 if anything failed (check with `echo $?`). All lines must be `PASS`. A `FAIL` on a traversal or SSRF line means the
 old, vulnerable version is still serving traffic (the deploy has not finished or the wrong branch was deployed).
+A `FAIL ... (no response from server)` means the request never got an answer (wrong URL, network or DNS problem): that proves
+nothing about security, fix the connection and run it again. A `WARN` means an edge WAF (Cloudflare) blocked that probe
+before it reached the app: the request was refused, but the app's own rejection of that input was not verified against
+your host (CI and local runs cover it). Exit code stays 0 with only `WARN` lines.
 If you run it twice in a row, wait 60 seconds in between: it sends 9 URL-conversion requests and the default limit is
 10 per minute (a `got 429` FAIL is rate limiting, not a security problem). Set `SMOKE_PUBLIC_URL=0` to skip the one check
 that fetches `https://example.com` (needs outbound internet from the server).
