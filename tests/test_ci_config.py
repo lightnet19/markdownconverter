@@ -49,6 +49,7 @@ def test_gitleaks_config_parses_and_extends_defaults():
     assert fake_keys["paths"] and fake_keys["regexes"]
     pattern = re.compile(fake_keys["regexes"][0])
     assert pattern.fullmatch("sk-test12345")
+    assert any("AUDIT_DAN_RENCANA_PERBAIKAN" in p for p in fake_keys["paths"])
     assert not pattern.fullmatch("sk-proj-AbC123xyz987REALLOOKINGkey")
 
 
