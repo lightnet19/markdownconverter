@@ -28,7 +28,9 @@ def relaxed_guard(monkeypatch, httpserver):
     def resolve(host, port):
         if host == "evil.internal":
             raise UnsafeURLError("URL points to a non-public address")
-        return ["93.184.216.34"]
+        # Connections are pinned to the resolved address, so the "public" answer for the test
+        # server must be the loopback address it listens on.
+        return ["127.0.0.1"]
 
     monkeypatch.setattr(url_guard, "resolve_public_ips", resolve)
     return httpserver
