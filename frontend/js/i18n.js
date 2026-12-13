@@ -376,6 +376,13 @@ window.I18N = {
       ar: 'التحويلات الأخيرة',
       zh: '最近转换',
     },
+    'footer.source': {
+      en: 'Source',
+      id: 'Kode sumber',
+      ja: 'ソースコード',
+      ar: 'الشيفرة المصدرية',
+      zh: '源代码',
+    },
     'footer.privacy': {
       en: 'Privacy',
       id: 'Privasi',

@@ -1,6 +1,6 @@
 # Markdown Converter
 
-> A free web application that converts documents (PDF, DOCX, PPTX, XLSX, HTML, EPUB, images) into clean Markdown text. Built on Microsoft's markitdown library.
+> A free web application that converts documents (PDF, DOCX, PPTX, XLSX, HTML, EPUB, images) into clean Markdown text. Built on Microsoft's markitdown library (independent project, not affiliated with Microsoft).
 
 ## What it does
 

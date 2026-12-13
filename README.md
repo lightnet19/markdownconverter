@@ -13,8 +13,9 @@
 
 <br/>
 
-> Powered by Microsoft's open-source [**MarkItDown**](https://github.com/microsoft/markitdown) library —
-> the same engine trusted by Microsoft to handle 20+ document formats.
+> Dibangun di atas library open-source [**MarkItDown**](https://github.com/microsoft/markitdown) milik Microsoft
+> (MIT License), yang menangani 20+ format dokumen. Proyek ini adalah antarmuka web dan API independen di atasnya,
+> **tidak berafiliasi dengan dan tidak didukung oleh Microsoft**.
 
 <br/>
 
@@ -259,7 +260,12 @@ Markdown Converter dibangun dengan optimasi penuh untuk mesin pencari dan AI:
 
 ---
 
-## 📄 Lisensi
+## 📄 Lisensi & Atribusi
+
+- **Proyek ini:** GNU General Public License v3.0, lihat [`LICENSE`](LICENSE). Kode sumber: <https://github.com/lightnet19/markdownconverter>.
+- **MarkItDown** (Microsoft Corporation, MIT License): dipakai sebagai library yang tidak dimodifikasi dan dikunci ke versi tertentu di `backend/requirements.txt`. Proyek ini dibuat berdasarkan dan di atas MarkItDown, tetapi bukan fork dan bukan produk Microsoft. Nama "MarkItDown" milik pemegang haknya; tampilan dan layanan di sini adalah milik proyek ini.
+- **Pihak ketiga lainnya** (dependensi Python, `marked`, DOMPurify, font Inter dan Fira Code): daftar lengkap beserta lisensinya ada di [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Berkas itu dibuat dengan `scripts/generate_third_party_notices.py`, dan tes `tests/test_notices.py` gagal bila daftarnya tertinggal dari lock dependensi.
+- **Catatan PyMuPDF (build OCR saja):** build dengan `INSTALL_OCR=true` menyertakan PyMuPDF, yang berlisensi AGPL-3.0 atau lisensi komersial Artifex. Image standar (`INSTALL_OCR=false`, default) tidak memuatnya. Bila Anda menjalankan build OCR sebagai layanan jaringan, AGPL mensyaratkan pengguna dapat memperoleh kode sumbernya; tautan "Source" di footer aplikasi dan repositori publik ini dimaksudkan untuk itu. Ini bukan nasihat hukum; konsultasikan bila Anda mendistribusikan atau menyediakan layanan secara komersial.
 
 Proyek ini dilisensikan di bawah **GNU General Public License v3 (GPL v3)** — bebas digunakan, dimodifikasi, dan didistribusikan.
 
