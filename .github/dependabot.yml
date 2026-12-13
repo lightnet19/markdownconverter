@@ -20,3 +20,12 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # Scanner images used by CI (tag + digest); one-line Dockerfiles so Dependabot can update them.
+  - package-ecosystem: docker
+    directory: /.github/tools/gitleaks
+    schedule:
+      interval: monthly
+  - package-ecosystem: docker
+    directory: /.github/tools/trivy
+    schedule:
+      interval: monthly

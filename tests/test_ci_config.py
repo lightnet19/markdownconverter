@@ -1,0 +1,56 @@
+"""Guards for the CI security tooling: scanner images stay pinned by digest and the config parses."""
+
+import re
+import tomllib
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).parent.parent
+TOOLS = ["gitleaks", "trivy"]
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_scanner_image_is_pinned_by_tag_and_digest(tool):
+    text = (ROOT / ".github" / "tools" / tool / "Dockerfile").read_text(encoding="utf-8")
+    froms = re.findall(r"^FROM\s+(\S+)$", text, re.M)
+    assert len(froms) == 1
+    assert re.fullmatch(r"ghcr\.io/[\w./-]+:v?\d+\.\d+\.\d+@sha256:[0-9a-f]{64}", froms[0]), froms[
+        0
+    ]
+
+
+def test_dependabot_watches_the_scanner_images():
+    cfg = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    docker_dirs = {u["directory"] for u in cfg["updates"] if u["package-ecosystem"] == "docker"}
+    assert {"/.github/tools/gitleaks", "/.github/tools/trivy"} <= docker_dirs
+
+
+def test_workflow_runs_the_scanners_without_third_party_actions():
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    assert {"security", "secrets", "docker"} <= set(wf["jobs"])
+    text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "gitleaks:ci git" in text
+    assert "trivy:ci config" in text
+    assert "trivy:ci image" in text
+    # Scanners run from images pinned by digest; no gitleaks/trivy marketplace actions.
+    assert not re.search(r"uses:\s*(aquasecurity|gitleaks)/", text)
+    secrets_job = yaml.dump(wf["jobs"]["secrets"])
+    assert "fetch-depth: 0" in secrets_job
+
+
+def test_gitleaks_config_parses_and_extends_defaults():
+    cfg = tomllib.loads((ROOT / ".gitleaks.toml").read_text(encoding="utf-8"))
+    assert cfg["extend"]["useDefault"] is True
+    fake_keys = cfg["allowlists"][0]
+    # Both conditions must hold, so a real-looking secret in a test file is still reported.
+    assert fake_keys["condition"] == "AND"
+    assert fake_keys["paths"] and fake_keys["regexes"]
+    pattern = re.compile(fake_keys["regexes"][0])
+    assert pattern.fullmatch("sk-test12345")
+    assert not pattern.fullmatch("sk-proj-AbC123xyz987REALLOOKINGkey")
+
+
+def test_trivyignore_exists():
+    assert (ROOT / ".trivyignore").is_file()
