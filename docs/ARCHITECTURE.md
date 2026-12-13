@@ -24,6 +24,7 @@ backend/
   deps.py           MarkItDown init, audio/OCR policy
   worker.py         pebble process pool; hard timeout kills the worker
   errors.py         unified error body + request id
+  error_codes.py    stable per-file/URL error codes (translated in the UI as `ferr.<CODE>`)
   ratelimit.py      per-IP limits, proxy-aware client IP
   observability.py  JSON logs, access log, metrics
   routers/convert.py

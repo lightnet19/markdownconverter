@@ -25,12 +25,29 @@ export async function loadServerInfo() {
 // (e.g. "LLM base URL must use https").
 const TRANSLATED_CODES = ['RATE_LIMITED', 'PAYLOAD_TOO_LARGE', 'NOT_IMPLEMENTED', 'INTERNAL_ERROR'];
 
+/** Translated text for a stable error code (`ferr.*`), or null when we have none. */
+function translateCode(code, params) {
+  const key = 'ferr.' + code;
+  return code && I18N.strings[key] ? I18N.t(key, params) : null;
+}
+
+/**
+ * Text for a failed per-file/URL result: translated from `error_code` when known, otherwise the
+ * server's English message.
+ */
+export function resultErrorText(item) {
+  if (!item) return '';
+  return translateCode(item.error_code, item.error_params) || item.error || '';
+}
+
 /** Understands {error:{code,message}}, {error:"..."} and {detail:"..."} bodies. */
 export function errorMessage(body, fallback) {
   if (!body) return fallback;
   const err = body.error;
   if (err && typeof err === 'object') {
     if (TRANSLATED_CODES.includes(err.code)) return I18N.t('error.' + err.code);
+    const translated = translateCode(err.code, err.params);
+    if (translated) return translated;
     if (err.message) return err.message;
   }
   if (typeof err === 'string') return err;

@@ -26,14 +26,32 @@ _STATUS_CODES = {
 }
 
 
+class CodedHTTPException(StarletteHTTPException):
+    """HTTP error carrying a stable `code` (and values) that the UI translates."""
+
+    def __init__(
+        self, status_code: int, detail: str, code: str, params: dict[str, object] | None = None
+    ) -> None:
+        super().__init__(status_code=status_code, detail=detail)
+        self.code = code
+        self.params = params
+
+
 def error_response(
-    status: int, code: str, message: str, headers: dict[str, str] | None = None
+    status: int,
+    code: str,
+    message: str,
+    headers: dict[str, str] | None = None,
+    params: dict[str, object] | None = None,
 ) -> JSONResponse:
-    return JSONResponse(
-        status_code=status,
-        content={"error": {"code": code, "message": message, "request_id": request_id_var.get()}},
-        headers=headers,
-    )
+    error: dict[str, object] = {
+        "code": code,
+        "message": message,
+        "request_id": request_id_var.get(),
+    }
+    if params:
+        error["params"] = params
+    return JSONResponse(status_code=status, content={"error": error}, headers=headers)
 
 
 async def request_id_middleware(
@@ -54,6 +72,8 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(StarletteHTTPException)
     async def http_exc(request: Request, exc: StarletteHTTPException):
         message = exc.detail if isinstance(exc.detail, str) else "Request failed"
+        if isinstance(exc, CodedHTTPException):
+            return error_response(exc.status_code, exc.code, message, params=exc.params)
         code = _STATUS_CODES.get(exc.status_code, "HTTP_ERROR")
         return error_response(exc.status_code, code, message)
 

@@ -3,7 +3,7 @@ import logging
 import os
 import re
 import unicodedata
-from typing import TypedDict
+from typing import Any, NotRequired, TypedDict
 
 from markitdown import (
     FileConversionException,
@@ -24,6 +24,31 @@ class ConversionResult(TypedDict):
     markdown: str | None
     title: str | None
     error: str | None
+    # Present only on failures: a stable code the UI translates, plus values for its placeholders.
+    error_code: NotRequired[str]
+    error_params: NotRequired[dict[str, object]]
+
+
+def failed_result(filename: str, code: str, message: str, **params: object) -> ConversionResult:
+    """A failed file result: English message plus a code (and values) the UI translates."""
+    result: ConversionResult = {
+        "filename": filename,
+        "markdown": None,
+        "title": None,
+        "error": message,
+        "error_code": code,
+    }
+    if params:
+        result["error_params"] = params
+    return result
+
+
+def error_fields(code: str, message: str, **params: object) -> dict[str, Any]:
+    """The `error*` keys for URL results (which have `url` instead of `filename`)."""
+    fields: dict[str, Any] = {"error": message, "error_code": code}
+    if params:
+        fields["error_params"] = params
+    return fields
 
 
 # ---------------------------------------------------------------------------
@@ -247,13 +272,12 @@ def safe_convert(
         log.info("Detected PDF by magic bytes for '%s'", safe_name)
 
     if ext in AUDIO_EXTENSIONS and not config.ENABLE_AUDIO:
-        return {
-            "filename": safe_name,
-            "markdown": None,
-            "title": None,
-            "error": "Audio transcription is disabled on this server (it would send the audio to a "
+        return failed_result(
+            safe_name,
+            "AUDIO_DISABLED",
+            "Audio transcription is disabled on this server (it would send the audio to a "
             "third-party service).",
-        }
+        )
 
     try:
         stream = io.BytesIO(file_bytes)
@@ -271,22 +295,19 @@ def safe_convert(
         }
 
     except UnsupportedFormatException:
-        return {
-            "filename": safe_name,
-            "markdown": None,
-            "title": None,
-            "error": f"Unsupported format: '{ext or 'unknown'}'",
-        }
+        return failed_result(
+            safe_name,
+            "UNSUPPORTED_FORMAT",
+            f"Unsupported format: '{ext or 'unknown'}'",
+            ext=ext or "?",
+        )
 
     except ResourceLimitExceeded as e:
         # Deliberate safety limit (huge/zip-bomb-like input): never retry with other parsers.
         log.warning("Resource limit hit for '%s': %s", safe_name, e)
-        return {
-            "filename": safe_name,
-            "markdown": None,
-            "title": None,
-            "error": "File is too large or complex to convert safely.",
-        }
+        return failed_result(
+            safe_name, "RESOURCE_LIMIT", "File is too large or complex to convert safely."
+        )
 
     except MemoryError:
         raise
@@ -299,12 +320,7 @@ def safe_convert(
         if is_pdf:
             if _pdf_requires_password(file_bytes):
                 log.info("PDF '%s' requires a password", safe_name)
-                return {
-                    "filename": safe_name,
-                    "markdown": None,
-                    "title": None,
-                    "error": PDF_PASSWORD_ERROR,
-                }
+                return failed_result(safe_name, "PDF_PASSWORD", PDF_PASSWORD_ERROR)
             log.info("Attempting PDF fallback converters for '%s'", safe_name)
             fallback_md = _convert_pdf_with_fallbacks(file_bytes, safe_name)
 
@@ -317,21 +333,17 @@ def safe_convert(
                 }
             else:
                 # All fallbacks exhausted — return a helpful error message
-                return {
-                    "filename": safe_name,
-                    "markdown": None,
-                    "title": None,
-                    "error": (
-                        "PDF conversion failed. The file may be corrupted "
-                        "or image-only (scanned PDF without a text layer). "
-                        "See server logs for details."
-                    ),
-                }
+                return failed_result(
+                    safe_name,
+                    "PDF_FAILED",
+                    "PDF conversion failed. The file may be corrupted "
+                    "or image-only (scanned PDF without a text layer). "
+                    "See server logs for details.",
+                )
 
         # Non-PDF error — return original error message
-        return {
-            "filename": safe_name,
-            "markdown": None,
-            "title": None,
-            "error": "Conversion failed. The file may be corrupted or malformed.",
-        }
+        return failed_result(
+            safe_name,
+            "CONVERSION_FAILED",
+            "Conversion failed. The file may be corrupted or malformed.",
+        )
