@@ -8,7 +8,7 @@
 # ===================================================================
 
 # --- Builder: resolves and installs hash-locked dependencies into a venv ---
-FROM python:3.12-slim AS builder
+FROM python:3.13-slim AS builder
 WORKDIR /build
 ARG INSTALL_OCR=false
 COPY backend/requirements.txt backend/requirements-ocr.txt ./
@@ -19,7 +19,7 @@ RUN python -m venv /opt/venv \
     fi
 
 # --- Runtime ---
-FROM python:3.12-slim
+FROM python:3.13-slim
 # The base image lags behind Debian security updates (Trivy flags fixed HIGH CVEs in libc, openssl, zstd).
 # Upgrade OS packages at build time; this makes the build depend on the Debian mirror's state on purpose.
 RUN apt-get update \
