@@ -1,0 +1,12 @@
+# Development overrides. Do not use in production.
+services:
+  app:
+    read_only: false
+    volumes:
+      - ./backend:/app/backend
+      - ./frontend:/app/frontend
+    environment:
+      LOG_FORMAT: text
+      EXPOSE_DOCS: "true"
+      CONVERT_MODE: thread           # simpler debugging; use "process" to mirror production
+    command: ["uvicorn", "backend.app:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--no-access-log"]

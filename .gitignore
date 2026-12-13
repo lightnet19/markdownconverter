@@ -22,9 +22,6 @@ Thumbs.db
 .env
 .env.local
 
-# Docker
-.dockerignore
-
 # Caches
 .pytest_cache/
 .ruff_cache/
@@ -39,3 +36,8 @@ find_md.py
 recover.py
 recover_all.py
 
+
+# Coverage
+.coverage
+.coverage.*
+htmlcov/

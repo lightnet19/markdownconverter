@@ -1,0 +1,121 @@
+"""SSRF protection: validate that URLs resolve only to public addresses."""
+
+import ipaddress
+import os
+import re
+import socket
+from urllib.parse import urljoin, urlsplit
+
+import requests
+
+from .. import config
+
+ALLOWED_SCHEMES = {"http", "https"}
+ALLOWED_PORTS = {
+    int(p) for p in os.getenv("URL_ALLOWED_PORTS", "80,443,8080,8443").split(",") if p.strip()
+}
+MAX_URL_LENGTH = 2048
+FETCH_TIMEOUT = (5, 20)  # (connect, read) seconds
+MAX_REDIRECTS = 5
+
+
+class UnsafeURLError(ValueError):
+    """Raised when a URL is malformed or points to a non-public destination."""
+
+
+class ResponseTooLargeError(ValueError):
+    """Raised when a fetched document exceeds the configured size limit."""
+
+
+def _limit_response(resp: requests.Response, limit: int) -> requests.Response:
+    """Abort if the body is larger than `limit` bytes (checked up front and while streaming)."""
+    declared = resp.headers.get("Content-Length", "")
+    if declared.isdigit() and int(declared) > limit:
+        resp.close()
+        raise ResponseTooLargeError(f"Remote document exceeds {limit // (1024 * 1024)}MB limit")
+
+    original = resp.iter_content
+
+    def limited(chunk_size=1, decode_unicode=False):
+        total = 0
+        for chunk in original(chunk_size=chunk_size, decode_unicode=decode_unicode):
+            total += len(chunk)
+            if total > limit:
+                resp.close()
+                raise ResponseTooLargeError(
+                    f"Remote document exceeds {limit // (1024 * 1024)}MB limit"
+                )
+            yield chunk
+
+    resp.iter_content = limited  # type: ignore[method-assign]
+    return resp
+
+
+def _is_public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return ip.is_global and not (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
+def resolve_public_ips(host: str, port: int) -> list[str]:
+    """Resolve host and ensure every returned address is public."""
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except (socket.gaierror, UnicodeError) as e:
+        raise UnsafeURLError("Host cannot be resolved") from e
+    ips = {str(info[4][0]).split("%")[0] for info in infos}
+    if not ips or not all(_is_public(ipaddress.ip_address(ip)) for ip in ips):
+        raise UnsafeURLError("URL points to a non-public address")
+    return sorted(ips)
+
+
+def validate_public_url(url: str, *, schemes: set[str] | None = None) -> str:
+    """Validate a URL and return it stripped, or raise UnsafeURLError."""
+    url = url.strip()
+    if not url or len(url) > MAX_URL_LENGTH or re.search(r"[\x00-\x20\x7f]", url):
+        raise UnsafeURLError("URL must have a valid host")
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError as e:
+        raise UnsafeURLError("URL must have a valid host") from e
+    scheme = parts.scheme.lower()
+    if scheme not in (schemes or ALLOWED_SCHEMES):
+        raise UnsafeURLError("Only http and https URLs are allowed")
+    if parts.username or parts.password:
+        raise UnsafeURLError("Credentials in URL are not allowed")
+    host = (parts.hostname or "").rstrip(".").lower()
+    if not host:
+        raise UnsafeURLError("URL must have a valid host")
+    port = port or (443 if scheme == "https" else 80)
+    if port not in ALLOWED_PORTS:
+        raise UnsafeURLError("Port not allowed")
+    resolve_public_ips(host, port)
+    return url
+
+
+class SafeSession(requests.Session):
+    """requests.Session that validates every request and redirect target."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.max_redirects = MAX_REDIRECTS
+
+    def request(self, method, url, **kwargs):
+        validate_public_url(str(url))
+        kwargs.setdefault("timeout", FETCH_TIMEOUT)
+        resp = super().request(method, url, **kwargs)
+        return _limit_response(resp, config.MAX_URL_RESPONSE_BYTES)
+
+    def get_redirect_target(self, resp):
+        target = super().get_redirect_target(resp)
+        if target:
+            validate_public_url(urljoin(resp.url, target))
+        return target

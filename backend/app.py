@@ -1,77 +1,36 @@
 import logging
-import os
-import time
-from collections import defaultdict
-from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from markitdown import FileConversionException, UnsupportedFormatException
 
+from . import config
 from .deps import init_markitdown
+from .errors import error_response, register_error_handlers, request_id_middleware
+from .observability import (
+    access_log_middleware,
+    configure_logging,
+    metrics_authorized,
+    render_metrics,
+)
+from .ratelimit import rate_limit_middleware, request_log
 from .routers import convert
+from .security.body_limit import BodyLimitMiddleware
+from .security.headers import security_headers_middleware
+from .worker import shutdown_pool
 
 # ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S",
-)
+configure_logging()
 log = logging.getLogger("markitdown")
 
 
-# ---------------------------------------------------------------------------
-# In-memory rate limiter (simple sliding window per endpoint)
-# ---------------------------------------------------------------------------
-RATE_LIMIT_WINDOW = int(os.getenv("RATE_LIMIT_WINDOW", "60"))  # seconds
-RATE_LIMIT_FILE = int(os.getenv("RATE_LIMIT_FILE", "30"))  # req / window
-RATE_LIMIT_URL = int(os.getenv("RATE_LIMIT_URL", "10"))  # req / window
-RATE_LIMIT_ZIP = int(os.getenv("RATE_LIMIT_ZIP", "20"))  # req / window
-
-_ENDPOINT_LIMITS: dict[str, int] = {
-    "/api/convert/file": RATE_LIMIT_FILE,
-    "/api/convert/url": RATE_LIMIT_URL,
-    "/api/convert/download-zip": RATE_LIMIT_ZIP,
-}
-
-_request_log: dict[tuple[str, str], list[float]] = defaultdict(list)
-
-
-async def rate_limit_middleware(
-    request: Request, call_next: Callable[[Request], Awaitable[Response]]
-) -> Response:
-    path = request.url.path
-
-    # Skip static files, health check, and paths not in mapping
-    if path.startswith("/static") or path == "/api/health" or path not in _ENDPOINT_LIMITS:
-        return await call_next(request)
-
-    client_ip = request.client.host if request.client else "unknown"
-    limit = _ENDPOINT_LIMITS[path]
-    key = (client_ip, path)
-
-    now = time.time()
-    window_start = now - RATE_LIMIT_WINDOW
-
-    # Clean old entries
-    _request_log[key] = [t for t in _request_log[key] if t > window_start]
-
-    if len(_request_log[key]) >= limit:
-        log.warning("Rate limit exceeded for %s on %s", client_ip, path)
-        return JSONResponse(
-            status_code=429,
-            content={
-                "error": f"Rate limit exceeded. Max {limit} requests per {RATE_LIMIT_WINDOW}s on {path}."
-            },
-        )
-
-    _request_log[key].append(now)
-    return await call_next(request)
+# Re-exported for tests and tooling that inspect limiter state.
+_request_log = request_log
 
 
 @asynccontextmanager
@@ -79,6 +38,7 @@ async def lifespan(app: FastAPI):
     init_markitdown()
     log.info("MarkItDown app started")
     yield
+    shutdown_pool()
     log.info("MarkItDown app shutting down")
 
 
@@ -88,81 +48,56 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Markdown Converter",
     description="Convert documents (PDF, DOCX, PPTX, XLSX, HTML, …) to Markdown.",
-    version="0.1.0",
+    version=config.APP_VERSION,
     lifespan=lifespan,
+    docs_url="/docs" if config.EXPOSE_DOCS else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if config.EXPOSE_DOCS else None,
 )
 
-# CORS — allow all origins for public MVP
+# CORS — the bundled frontend is same-origin; only explicit origins may call the API cross-origin.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=config.ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-LLM-API-Key", "X-LLM-Base-URL", "X-LLM-Model"],
+    max_age=600,
 )
 
-# Rate limiting middleware
+# Rate limiting, request IDs and security headers (outermost middleware is added last)
 app.middleware("http")(rate_limit_middleware)
+app.middleware("http")(security_headers_middleware)
+app.middleware("http")(access_log_middleware)
+app.middleware("http")(request_id_middleware)
+app.add_middleware(BodyLimitMiddleware)
+
+register_error_handlers(app)
 
 # Register API routers FIRST (before static mount to avoid conflicts)
 app.include_router(convert.router, prefix="/api")
 
-# Serve frontend static files
-frontend_path = os.path.join(os.path.dirname(__file__), "..", "frontend")
-if os.path.isdir(frontend_path):
-    @app.get("/robots.txt", include_in_schema=False)
-    async def serve_robots():
-        return FileResponse(os.path.join(frontend_path, "robots.txt"), media_type="text/plain")
 
-    @app.get("/sitemap.xml", include_in_schema=False)
-    async def serve_sitemap():
-        return FileResponse(os.path.join(frontend_path, "sitemap.xml"), media_type="application/xml")
-
-    @app.get("/llms.txt", include_in_schema=False)
-    async def serve_llms():
-        return FileResponse(os.path.join(frontend_path, "llms.txt"), media_type="text/plain")
-
-    @app.get("/ai.txt", include_in_schema=False)
-    async def serve_ai_txt():
-        return FileResponse(os.path.join(frontend_path, "ai.txt"), media_type="text/plain")
-
-    app.mount("/static", StaticFiles(directory=frontend_path), name="static")
-
-    @app.get("/")
-    async def serve_index():
-        return FileResponse(os.path.join(frontend_path, "index.html"))
-
-    @app.get("/{path:path}")
-    async def serve_frontend(path: str):
-        file_path = os.path.join(frontend_path, path)
-        if os.path.isfile(file_path):
-            return FileResponse(file_path)
-        # Fallback to index.html for SPA-like routing
-        return FileResponse(os.path.join(frontend_path, "index.html"))
+@app.get("/metrics", include_in_schema=False)
+async def metrics(request: Request):
+    """Prometheus text metrics. 404 unless METRICS_TOKEN is set and supplied as a bearer token."""
+    if not metrics_authorized(request):
+        return error_response(404, "NOT_FOUND", "Not found")
+    return PlainTextResponse(render_metrics(), media_type="text/plain; version=0.0.4")
 
 
-# ---------------------------------------------------------------------------
-# Global exception handlers
-# ---------------------------------------------------------------------------
-@app.exception_handler(UnsupportedFormatException)
-async def unsupported_format_handler(request: Request, exc: UnsupportedFormatException):
-    return JSONResponse(
-        status_code=422,
-        content={"error": str(exc)},
-    )
+# Unknown API routes must return a JSON 404, never the SPA fallback.
+@app.api_route(
+    "/api/{rest:path}",
+    methods=["GET", "POST", "PUT", "DELETE", "PATCH"],
+    include_in_schema=False,
+)
+async def api_not_found(rest: str):
+    return error_response(404, "NOT_FOUND", "Endpoint not found")
 
 
-@app.exception_handler(FileConversionException)
-async def file_conversion_handler(request: Request, exc: FileConversionException):
-    return JSONResponse(
-        status_code=422,
-        content={"error": str(exc)},
-    )
-
-
-@app.exception_handler(Exception)
-async def generic_error_handler(request: Request, exc: Exception):
-    return JSONResponse(
-        status_code=500,
-        content={"error": f"Internal server error: {str(exc)}"},
-    )
+# Serve frontend last. StaticFiles rejects any path that escapes the directory,
+# and also serves robots.txt, sitemap.xml, llms.txt, ai.txt with proper MIME types.
+FRONTEND_DIR = (Path(__file__).resolve().parent.parent / "frontend").resolve()
+if FRONTEND_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

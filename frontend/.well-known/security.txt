@@ -1,0 +1,6 @@
+# RFC 9116. Please do not file public issues for vulnerabilities.
+Contact: https://github.com/lightnet19/markdownconverter/security/advisories/new
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: id, en
+Canonical: https://markitdown.my.id/.well-known/security.txt
+Policy: https://github.com/lightnet19/markdownconverter/blob/main/docs/SECURITY.md

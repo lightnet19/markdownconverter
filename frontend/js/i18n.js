@@ -18,11 +18,151 @@ window.I18N = {
       zh: '高级选项 (OCR & LLM)'
     },
     'advanced.description': {
-      en: 'Provide an LLM API Key to enable <strong>OCR for Images</strong>. This is NOT required for standard documents (PDF, DOCX). Supports OpenAI-compatible APIs (DeepSeek, Kimi, local, etc.). Keys are stored locally.',
-      id: 'Masukkan LLM API Key untuk mengaktifkan <strong>OCR pada Gambar</strong>. Ini TIDAK diperlukan untuk dokumen standar (PDF, DOCX). Mendukung API yang kompatibel dengan OpenAI (DeepSeek, Kimi, lokal, dll). Kunci disimpan secara lokal.',
-      ja: '<strong>画像OCR</strong>を有効にするには、LLM APIキーを入力してください。標準ドキュメント（PDF、DOCX）には不要です。OpenAI互換API（DeepSeek、Kimi、ローカルなど）をサポート。キーはローカルに保存されます。',
-      ar: 'قدم مفتاح API LLM لتمكين <strong>التعرف الضوئي على الحروف (OCR) للصور</strong>. هذا غير مطلوب للمستندات القياسية (PDF، DOCX). يدعم واجهات برمجة التطبيقات المتوافقة مع OpenAI (DeepSeek، Kimi، محلي، إلخ). يتم تخزين المفاتيح محليًا.',
-      zh: '提供 LLM API 密钥以启用<strong>图片 OCR</strong>。标准文档（PDF、DOCX）不需要此密钥。支持兼容 OpenAI 的 API（DeepSeek、Kimi、本地等）。密钥仅保存在本地。',
+      en: 'Provide an LLM API Key to enable <strong>OCR for Images</strong>. This is NOT required for standard documents (PDF, DOCX). Supports OpenAI-compatible APIs from allowed providers. The key is sent to our server only to forward your request to the LLM provider; it is not stored on the server. By default it is kept for this browser session only.',
+      id: 'Masukkan LLM API Key untuk mengaktifkan <strong>OCR pada Gambar</strong>. Ini TIDAK diperlukan untuk dokumen standar (PDF, DOCX). Mendukung API kompatibel OpenAI dari penyedia yang diizinkan. Kunci dikirim ke server kami hanya untuk meneruskan permintaan ke penyedia LLM dan tidak disimpan di server. Secara bawaan kunci hanya disimpan selama sesi browser ini.',
+      ja: '<strong>画像OCR</strong>を有効にするには、LLM APIキーを入力してください。標準ドキュメント（PDF、DOCX）には不要です。許可されたプロバイダーのOpenAI互換APIをサポートします。キーはLLMプロバイダーへ転送するためにのみサーバーへ送信され、サーバーには保存されません。既定ではこのブラウザセッション中のみ保持されます。',
+      ar: 'قدم مفتاح API LLM لتمكين <strong>التعرف الضوئي على الحروف (OCR) للصور</strong>. هذا غير مطلوب للمستندات القياسية (PDF، DOCX). يدعم واجهات متوافقة مع OpenAI من مزودين مسموح بهم. يُرسل المفتاح إلى خادمنا فقط لتمرير طلبك إلى مزود LLM ولا يُخزَّن على الخادم. افتراضيًا يُحفظ طوال جلسة المتصفح هذه فقط.',
+      zh: '提供 LLM API 密钥以启用<strong>图片 OCR</strong>。标准文档（PDF、DOCX）不需要此密钥。支持允许的提供商的 OpenAI 兼容 API。密钥仅用于将您的请求转发给 LLM 提供商，不会保存在服务器上。默认仅在当前浏览器会话中保留。',
+    },
+    'advanced.remember': {
+      en: 'Remember on this device',
+      id: 'Ingat di perangkat ini',
+      ja: 'このデバイスに保存する',
+      ar: 'تذكّر على هذا الجهاز',
+      zh: '在此设备上记住',
+    },
+    'advanced.clearKey': {
+      en: 'Clear saved key',
+      id: 'Hapus kunci tersimpan',
+      ja: '保存したキーを削除',
+      ar: 'مسح المفتاح المحفوظ',
+      zh: '清除已保存的密钥',
+    },
+    'toast.requestTooLarge': {
+      en: 'Total size too large (max {max} MB per upload). Remove some files.',
+      id: 'Ukuran total terlalu besar (maks {max} MB per unggahan). Kurangi jumlah file.',
+      ja: '合計サイズが大きすぎます（1回あたり最大 {max} MB）。ファイルを減らしてください。',
+      ar: 'الحجم الإجمالي كبير جدًا (الحد الأقصى {max} ميغابايت لكل رفع). أزل بعض الملفات.',
+      zh: '总大小过大（每次上传最多 {max} MB）。请减少文件。',
+    },
+    'theme.toggle': {
+      en: 'Toggle dark/light theme',
+      id: 'Ganti tema gelap/terang',
+      ja: 'ダーク/ライトテーマを切り替え',
+      ar: 'تبديل السمة الداكنة/الفاتحة',
+      zh: '切换深色/浅色主题',
+    },
+    'theme.dark': {
+      en: 'dark',
+      id: 'gelap',
+      ja: 'ダーク',
+      ar: 'الداكنة',
+      zh: '深色',
+    },
+    'theme.light': {
+      en: 'light',
+      id: 'terang',
+      ja: 'ライト',
+      ar: 'الفاتحة',
+      zh: '浅色',
+    },
+    'tab.label': {
+      en: 'Input method',
+      id: 'Metode input',
+      ja: '入力方法',
+      ar: 'طريقة الإدخال',
+      zh: '输入方式',
+    },
+    'results.label': {
+      en: 'Results',
+      id: 'Hasil',
+      ja: '結果',
+      ar: 'النتائج',
+      zh: '结果',
+    },
+    'editor.stats': {
+      en: 'Chars: {chars} · Words: {words} · Lines: {lines}',
+      id: 'Karakter: {chars} · Kata: {words} · Baris: {lines}',
+      ja: '文字数: {chars} · 単語数: {words} · 行数: {lines}',
+      ar: 'الأحرف: {chars} · الكلمات: {words} · الأسطر: {lines}',
+      zh: '字符: {chars} · 词: {words} · 行: {lines}',
+    },
+    'file.remove': {
+      en: 'Remove file',
+      id: 'Hapus file',
+      ja: 'ファイルを削除',
+      ar: 'إزالة الملف',
+      zh: '移除文件',
+    },
+    'preview.error': {
+      en: 'Preview error',
+      id: 'Kesalahan pratinjau',
+      ja: 'プレビューエラー',
+      ar: 'خطأ في المعاينة',
+      zh: '预览出错',
+    },
+    'preview.blockedImage': {
+      en: 'External image blocked',
+      id: 'Gambar eksternal diblokir',
+      ja: '外部画像はブロックされました',
+      ar: 'تم حظر صورة خارجية',
+      zh: '已阻止外部图片',
+    },
+    'ocr.badge': {
+      en: 'OCR enabled on this server',
+      id: 'OCR aktif di server ini',
+      ja: 'このサーバーでOCRが有効',
+      ar: 'OCR مفعّل على هذا الخادم',
+      zh: '此服务器已启用 OCR',
+    },
+    'history.quotaFull': {
+      en: 'Browser storage is full; the oldest history entries were removed.',
+      id: 'Penyimpanan browser penuh; entri riwayat terlama dihapus.',
+      ja: 'ブラウザの保存容量が不足しているため、古い履歴を削除しました。',
+      ar: 'مساحة تخزين المتصفح ممتلئة؛ تمت إزالة أقدم عناصر السجل.',
+      zh: '浏览器存储已满，已删除最早的历史记录。',
+    },
+    'history.tooLarge': {
+      en: 'This result was too large to keep in history.',
+      id: 'Hasil ini terlalu besar untuk disimpan di riwayat.',
+      ja: 'この結果は大きすぎるため履歴に保存されていません。',
+      ar: 'هذه النتيجة كبيرة جدًا للاحتفاظ بها في السجل.',
+      zh: '此结果过大，未保存到历史记录。',
+    },
+    'error.RATE_LIMITED': {
+      en: 'Too many requests. Please wait a minute and try again.',
+      id: 'Terlalu banyak permintaan. Tunggu semenit lalu coba lagi.',
+      ja: 'リクエストが多すぎます。1分ほど待ってからもう一度お試しください。',
+      ar: 'طلبات كثيرة جدًا. يرجى الانتظار دقيقة ثم المحاولة مرة أخرى.',
+      zh: '请求过多，请等待一分钟后重试。',
+    },
+    'error.PAYLOAD_TOO_LARGE': {
+      en: 'The upload is too large.',
+      id: 'Unggahan terlalu besar.',
+      ja: 'アップロードが大きすぎます。',
+      ar: 'حجم الرفع كبير جدًا.',
+      zh: '上传内容过大。',
+    },
+    'error.NOT_IMPLEMENTED': {
+      en: 'This feature (OCR with your own API key) is not available on this server.',
+      id: 'Fitur ini (OCR dengan API key Anda sendiri) tidak tersedia di server ini.',
+      ja: 'この機能（独自APIキーによるOCR）はこのサーバーでは利用できません。',
+      ar: 'هذه الميزة (OCR بمفتاح API الخاص بك) غير متاحة على هذا الخادم.',
+      zh: '此服务器不支持该功能（使用自有 API 密钥的 OCR）。',
+    },
+    'error.INTERNAL_ERROR': {
+      en: 'Something went wrong on the server. Please try again.',
+      id: 'Terjadi kesalahan di server. Silakan coba lagi.',
+      ja: 'サーバーでエラーが発生しました。もう一度お試しください。',
+      ar: 'حدث خطأ في الخادم. يرجى المحاولة مرة أخرى.',
+      zh: '服务器出错，请重试。',
+    },
+    'toast.keyCleared': {
+      en: 'API key cleared',
+      id: 'API key dihapus',
+      ja: 'APIキーを削除しました',
+      ar: 'تم مسح المفتاح',
+      zh: '密钥已清除',
     },
     'advanced.apiKey': {
       en: 'LLM API Key',
@@ -101,8 +241,8 @@ window.I18N = {
       zh: '将文件拖到此处或<strong>点击浏览</strong>',
     },
     'dropzone.hint': {
-      en: 'Supported: PDF, DOCX, PPTX, XLSX, HTML, CSV, EPUB, images, audio, ZIP &amp; more<br>Max: 50MB per file · 10 files per batch',
-      id: 'Didukung: PDF, DOCX, PPTX, XLSX, HTML, CSV, EPUB, gambar, audio, ZIP &amp; lainnya<br>Maks: 50MB per file · 10 file per batch',
+      en: 'Supported: PDF, DOCX, PPTX, XLSX, HTML, CSV, EPUB, images, ZIP &amp; more<br>Max: 50MB per file · 10 files per batch',
+      id: 'Didukung: PDF, DOCX, PPTX, XLSX, HTML, CSV, EPUB, gambar, ZIP &amp; lainnya<br>Maks: 50MB per file · 10 file per batch',
       ja: '対応形式: PDF、DOCX、PPTX、XLSX、HTML、CSV、EPUB、画像、音声、ZIP 他<br>上限: 1ファイル50MB · 10ファイル/バッチ',
       ar: 'المدعومة: PDF، DOCX، PPTX، XLSX، HTML، CSV، EPUB، صور، صوت، ZIP والمزيد<br>الحد: 50MB لكل ملف · 10 ملفات لكل دفعة',
       zh: '支持格式: PDF、DOCX、PPTX、XLSX、HTML、CSV、EPUB、图片、音频、ZIP 等<br>限制: 每个文件 50MB · 每批 10 个文件',
@@ -235,6 +375,13 @@ window.I18N = {
       ja: '最近の変換',
       ar: 'التحويلات الأخيرة',
       zh: '最近转换',
+    },
+    'footer.privacy': {
+      en: 'Privacy',
+      id: 'Privasi',
+      ja: 'プライバシー',
+      ar: 'الخصوصية',
+      zh: '隐私',
     },
     'history.clearAll': {
       en: 'Clear All',
@@ -449,7 +596,7 @@ window.I18N = {
     const entry = this.strings[key];
     let text = entry ? (entry[this.current] || entry.en || key) : key;
     if (vars) {
-      Object.keys(vars).forEach(k => { text = text.replace('{' + k + '}', vars[k]); });
+      Object.keys(vars).forEach(k => { text = text.split('{' + k + '}').join(String(vars[k])); });
     }
     return text;
   },
@@ -475,6 +622,19 @@ window.I18N = {
         el.innerHTML = this.t(key, vars);
       }
     });
+
+    // Attribute translations
+    document.querySelectorAll('[data-i18n-title]').forEach(el => {
+      el.title = this.t(el.getAttribute('data-i18n-title'));
+    });
+    document.querySelectorAll('[data-i18n-aria-label]').forEach(el => {
+      el.setAttribute('aria-label', this.t(el.getAttribute('data-i18n-aria-label')));
+    });
+
+    // Document language and direction (Arabic is right-to-left)
+    const htmlLang = { en: 'en', id: 'id', ja: 'ja', ar: 'ar', zh: 'zh-CN' }[this.current] || 'en';
+    document.documentElement.lang = htmlLang;
+    document.documentElement.dir = this.current === 'ar' ? 'rtl' : 'ltr';
 
     // Update language selector
     const sel = document.getElementById('langSelector');

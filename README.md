@@ -7,6 +7,7 @@
 [![Live Demo](https://img.shields.io/badge/🌐_Live_Demo-markitdown.my.id-7C4DFF?style=for-the-badge)](https://markitdown.my.id)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![CI](https://github.com/lightnet19/markdownconverter/actions/workflows/ci.yml/badge.svg)](https://github.com/lightnet19/markdownconverter/actions/workflows/ci.yml)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docker.com)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
 
@@ -17,7 +18,7 @@
 
 <br/>
 
-![Markdown Converter Banner](frontend/img/og-banner.png)
+![Markdown Converter Banner](frontend/img/og-banner.jpg)
 
 </div>
 
@@ -34,7 +35,6 @@
 - **HTML, CSV, XML, JSON** → Markdown
 - **EPUB** (format eBook)
 - **JPG, JPEG, PNG** (opsional OCR via LLM Vision)
-- **WAV, MP3** (transkripsi audio)
 - **ZIP** (ekstraksi & konversi batch)
 - **MSG** (email Outlook)
 
@@ -66,9 +66,11 @@
 <td width="50%">
 
 ### 🔒 Keamanan & Privasi
-- 🛡️ **Rate Limiting** — 30 req / 60 detik per IP
-- ⏱️ **Timeout Otomatis** — konversi URL maks 30 detik
-- 🔐 **Zero Storage** — file diproses di memori, tidak pernah disimpan ke disk
+- 🛡️ **Rate Limiting** — dihitung per file dan per IP (sadar reverse proxy)
+- ⏱️ **Timeout Otomatis** — tiap konversi berjalan di proses pekerja yang dihentikan bila melewati batas waktu
+- 🧱 **Perlindungan SSRF** — URL ke jaringan internal/privat ditolak; redirect divalidasi ulang
+- 🔐 **Tanpa penyimpanan permanen** — file diproses di memori dan tidak disimpan setelah permintaan selesai. Unggahan > ~1 MB dapat ditampung sebentar di berkas sementara yang dihapus saat permintaan selesai. Lihat [halaman privasi](frontend/privacy.html)
+- 🔇 **Audio nonaktif secara default** — transkripsi audio mengirim suara ke layanan Google, sehingga hanya aktif jika operator mengatur `ENABLE_AUDIO=true`
 - 🤖 **AI-crawler Friendly** — `robots.txt`, `llms.txt`, `ai.txt`, JSON-LD Schema
 - 🔍 **SEO Optimal** — meta OG, Twitter Card, sitemap, canonical URL
 
@@ -84,11 +86,14 @@
 
 ```bash
 # Clone repositori
-git clone https://github.com/your-username/markdownconverter.git
+git clone https://github.com/lightnet19/markdownconverter.git
 cd markdownconverter
 
-# Build & jalankan dengan Docker Compose
-docker-compose up --build
+# Build & jalankan (konfigurasi mirip produksi: filesystem read-only, tanpa bind mount)
+docker compose up --build
+
+# Mode pengembangan (bind mount + auto-reload)
+# docker compose -f compose.yaml -f compose.dev.yaml up --build
 
 # Buka di browser
 open http://localhost:8000
@@ -98,16 +103,14 @@ open http://localhost:8000
 
 ```bash
 # Clone repositori
-git clone https://github.com/your-username/markdownconverter.git
+git clone https://github.com/lightnet19/markdownconverter.git
 cd markdownconverter
 
-# Buat virtual environment & install dependensi
+# Buat virtual environment & install dependensi (terkunci dengan hash; Python 3.12)
 python -m venv .venv
-.venv\Scripts\activate          # Windows
-# source .venv/bin/activate     # macOS/Linux
-
-pip install -e ".[all]"
-pip install fastapi uvicorn python-multipart slowapi
+source .venv/bin/activate       # macOS/Linux
+# .venv\Scripts\activate        # Windows
+pip install --require-hashes -r backend/requirements-dev.txt
 
 # Jalankan server
 uvicorn backend.app:app --reload --port 8000
@@ -123,25 +126,33 @@ open http://localhost:8000
 ```
 markdownconverter/
 ├── backend/
-│   ├── app.py              # FastAPI app — routing & middleware
-│   ├── converter.py        # MarkItDown conversion logic
-│   └── utils.py            # Helper utilities
+│   ├── app.py              # FastAPI app — middleware, /metrics, static mount
+│   ├── config.py           # Konfigurasi dari variabel lingkungan
+│   ├── deps.py             # Inisialisasi MarkItDown (+ kebijakan audio/OCR)
+│   ├── worker.py           # Pool proses pekerja dengan timeout
+│   ├── observability.py    # Log JSON, access log, metrik
+│   ├── routers/convert.py  # Endpoint konversi
+│   ├── security/           # Validasi URL (SSRF), header, batas body, config LLM
+│   └── requirements*.in/.txt  # Dependensi (terkunci dengan hash)
 ├── frontend/
 │   ├── index.html          # Halaman utama (SPA)
-│   ├── css/style.css       # Glassmorphic premium styling
-│   ├── js/
-│   │   ├── app.js          # Application logic
-│   │   └── i18n.js         # Multi-language translations
+│   ├── privacy.html        # Kebijakan privasi (EN + ID)
+│   ├── css/                # style.css, fonts.css, legal.css
+│   ├── fonts/              # Inter & Fira Code (self-hosted, OFL)
+│   ├── js/                 # app, api, history, preview, shortcuts, ui, i18n (modul ES)
+│   ├── vendor/             # marked & DOMPurify (versi dan hash di VERSIONS.md)
+│   ├── .well-known/security.txt
 │   ├── img/                # OG banner, favicon, icon
 │   ├── robots.txt          # Crawler directives
 │   ├── sitemap.xml         # XML sitemap
 │   ├── llms.txt            # LLM context file (llms.txt standard)
 │   └── ai.txt              # AI crawler permissions
-├── tests/                  # Pytest backend test suite (29 tests)
+├── tests/                  # Pytest (unit/integrasi) + tests/e2e (Playwright)
 ├── docs/                   # Dokumentasi pengembangan
 ├── Dockerfile
-├── docker-compose.yml
-└── render.yaml             # Render.com deployment config
+├── compose.yaml            # Stack mirip produksi
+├── compose.dev.yaml        # Override pengembangan
+└── render.yaml             # Blueprint Render
 ```
 
 ---
@@ -153,8 +164,10 @@ markdownconverter/
 | `POST` | `/api/convert/file` | Upload file untuk dikonversi (`multipart/form-data`, field: `files`) |
 | `POST` | `/api/convert/url` | Konversi URL ke Markdown (`{"url": "..."}`) |
 | `POST` | `/api/convert/download-zip` | Download semua hasil sebagai ZIP (`{"files": [...]}`) |
-| `GET` | `/api/health` | Health check + daftar converter yang terdaftar |
-| `GET` | `/docs` | Swagger UI — dokumentasi API interaktif |
+| `GET` | `/api/health` | Liveness check (`{"status":"ok"}`) |
+| `GET` | `/api/info` | Versi, batas ukuran, dan status OCR |
+| `GET` | `/metrics` | Metrik Prometheus; 404 kecuali `METRICS_TOKEN` diatur dan dikirim sebagai bearer token |
+| `GET` | `/docs` | Swagger UI — hanya jika `EXPOSE_DOCS=true` |
 | `GET` | `/robots.txt` | Crawler permission directives |
 | `GET` | `/sitemap.xml` | XML sitemap |
 | `GET` | `/llms.txt` | LLM-readable context file |
@@ -182,8 +195,8 @@ curl -X POST http://localhost:8000/api/convert/url \
 | **Backend** | Python 3.12, FastAPI, Uvicorn |
 | **Konversi** | [MarkItDown](https://github.com/microsoft/markitdown) `[all]` — 20+ converter |
 | **Frontend** | Vanilla HTML5, CSS3, JavaScript (ES6+) |
-| **Markdown Render** | [marked.js](https://marked.js.org/) |
-| **Styling** | Google Fonts (Inter + Fira Code), Glassmorphism CSS |
+| **Markdown Render** | [marked](https://marked.js.org/) + [DOMPurify](https://github.com/cure53/DOMPurify) (di-vendor, bukan CDN) |
+| **Styling** | Inter + Fira Code (self-hosted), Glassmorphism CSS |
 | **Infrastruktur** | Docker, Docker Compose |
 | **Deployment** | Render.com (staging), custom domain `markitdown.my.id` |
 | **SEO/AIO** | JSON-LD Schema, Open Graph, Twitter Card, llms.txt |
@@ -194,22 +207,42 @@ curl -X POST http://localhost:8000/api/convert/url \
 
 | Lingkungan | Host | Cara |
 |------------|------|------|
-| **Local** | `localhost:8000` | `docker-compose up --build` |
+| **Local** | `localhost:8000` | `docker compose up --build` |
 | **Staging** | Render.com | Auto-deploy dari GitHub (Docker) |
 | **Production** | `markitdown.my.id` | Custom domain via Render |
 
-Lihat [`render.yaml`](render.yaml) untuk konfigurasi deployment otomatis.
+Render men-deploy branch `main` secara otomatis (`autoDeploy`). Branch lain tidak ikut ter-deploy. Lihat [`render.yaml`](render.yaml) dan [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
+### Variabel lingkungan utama
+
+| Variabel | Default | Fungsi |
+|---|---|---|
+| `ALLOWED_ORIGINS` | `https://markitdown.my.id` | Origin CORS yang diizinkan |
+| `TRUSTED_PROXY_HOPS` | `0` | Jumlah reverse proxy tepercaya (Render = 1) |
+| `CONVERT_WORKERS` / `CONVERT_TIMEOUT` | `2` / `60` | Proses pekerja (±170 MB RAM per proses) dan batas waktu per file (detik) |
+| `MAX_FILE_SIZE` / `MAX_FILES_PER_BATCH` / `MAX_REQUEST_BYTES` | 50 MB / 10 / 60 MB | Batas unggahan |
+| `RATE_LIMIT_FILE` / `RATE_LIMIT_FILES` / `RATE_LIMIT_URL` / `RATE_LIMIT_ZIP` / `RATE_LIMIT_WINDOW` | 30 / 60 / 10 / 20 / 60 | Permintaan unggah, jumlah file, permintaan URL, permintaan ZIP per IP per jendela (detik) |
+| `CSP_ENFORCE` / `ENABLE_HSTS` | `false` | CSP mode tegak (bukan report-only) dan HSTS |
+| `EXPOSE_DOCS` | `false` | Aktifkan `/docs` |
+| `ENABLE_AUDIO` | `false` | Aktifkan transkripsi audio (audio dikirim ke Google) |
+| `OCR_ENABLED`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL` | — | OCR di sisi server (perlu build `INSTALL_OCR=true`) |
+| `LLM_BASE_URL_ALLOWLIST` | OpenAI, DeepSeek, Moonshot, DashScope | Host yang boleh dipakai pengguna sebagai base URL LLM |
+| `URL_ALLOWED_PORTS` / `MAX_URL_RESPONSE_BYTES` | 80,443,8080,8443 / 10 MB | Batas konversi URL |
+| `LOG_FORMAT` / `LOG_LEVEL` / `METRICS_TOKEN` | `json` / `INFO` / — | Observabilitas |
 
 ---
 
 ## 🧪 Testing
 
 ```bash
-# Jalankan seluruh test suite (29 tests)
-pytest tests/ -v
-
-# Dengan coverage report
+# Unit + integrasi (cakupan minimal 85%)
 pytest tests/ --cov=backend --cov-report=term-missing
+
+# End-to-end di Chromium (Playwright)
+pytest tests/e2e -m e2e
+
+# Tes yang butuh internet
+pytest -m network
 ```
 
 ---

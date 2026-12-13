@@ -1,23 +1,66 @@
 import asyncio
 import io
+import logging
 import zipfile
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, Header
+from fastapi import APIRouter, File, Header, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from ..deps import get_markitdown, get_ocr_status, get_custom_markitdown
+from .. import config
+from ..deps import get_ocr_status, ocr_available
+from ..ratelimit import consume_file_quota
+from ..security.llm_config import InvalidLLMConfigError, LLMConfig, parse_llm_config
 from ..utils import (
-    MAX_FILE_SIZE,
-    MAX_FILES_PER_BATCH,
     REQUEST_TIMEOUT,
     ConversionResult,
-    safe_convert,
     sanitize_filename,
     validate_url,
 )
+from ..worker import (
+    ConversionTimeoutError,
+    WorkerCrashedError,
+    convert_file_task,
+    convert_url_task,
+    run_in_worker,
+)
+
+log = logging.getLogger("markitdown")
 
 router = APIRouter()
+
+# Bounds how many conversions are queued into the workers at once.
+CONVERT_SEMAPHORE = asyncio.Semaphore(max(1, config.CONVERT_WORKERS) * 2)
+
+
+def _llm_config(api_key: str | None, base_url: str | None, model: str | None) -> LLMConfig | None:
+    """Validated per-request LLM config, or None to use the shared converter."""
+    if not api_key:
+        return None
+    try:
+        cfg = parse_llm_config(api_key, base_url, model)
+    except InvalidLLMConfigError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    if not ocr_available():
+        raise HTTPException(
+            status_code=501,
+            detail="OCR is not available on this server (optional dependencies not installed).",
+        )
+    return cfg
+
+
+class FileTooLargeError(Exception):
+    pass
+
+
+async def read_limited(upload: UploadFile, limit: int) -> bytes:
+    """Read an upload in chunks, aborting as soon as it exceeds `limit` bytes."""
+    buf = bytearray()
+    while chunk := await upload.read(1024 * 1024):
+        buf += chunk
+        if len(buf) > limit:
+            raise FileTooLargeError
+    return bytes(buf)
 
 
 # ---------------------------------------------------------------------------
@@ -25,50 +68,59 @@ router = APIRouter()
 # ---------------------------------------------------------------------------
 @router.post("/convert/file")
 async def convert_file(
+    request: Request,
     files: list[UploadFile] = File(...),
     x_llm_api_key: str | None = Header(None),
     x_llm_base_url: str | None = Header(None),
     x_llm_model: str | None = Header(None),
 ):
     """Upload one or more files and convert each to Markdown."""
-    # Validate batch size
-    if len(files) > MAX_FILES_PER_BATCH:
+    if len(files) > config.MAX_FILES_PER_BATCH:
         raise HTTPException(
             status_code=422,
-            detail=f"Maximum {MAX_FILES_PER_BATCH} files per batch",
+            detail=f"Maximum {config.MAX_FILES_PER_BATCH} files per batch",
         )
+    consume_file_quota(request, len(files))
+    llm = _llm_config(x_llm_api_key, x_llm_base_url, x_llm_model)
 
-    if x_llm_api_key:
-        md = get_custom_markitdown(
-            api_key=x_llm_api_key,
-            base_url=x_llm_base_url or "",
-            model=x_llm_model or "gpt-4o"
-        )
-    else:
-        md = get_markitdown()
-        
     results: list[ConversionResult] = []
-
     for file in files:
         filename = sanitize_filename(file.filename or "unnamed")
 
-        # Read file content
-        content = await file.read()
-
-        # Validate file size
-        if len(content) > MAX_FILE_SIZE:
+        try:
+            content = await read_limited(file, config.MAX_FILE_SIZE)
+        except FileTooLargeError:
             results.append(
                 {
                     "filename": filename,
                     "markdown": None,
                     "title": None,
-                    "error": f"File too large (max {MAX_FILE_SIZE // (1024 * 1024)}MB)",
+                    "error": f"File too large (max {config.MAX_FILE_SIZE // (1024 * 1024)}MB)",
                 }
             )
             continue
 
-        # Convert
-        result = safe_convert(md, content, filename)
+        try:
+            async with CONVERT_SEMAPHORE:
+                result = await run_in_worker(
+                    convert_file_task, content, filename, llm, timeout=config.CONVERT_TIMEOUT
+                )
+        except ConversionTimeoutError:
+            log.warning("Conversion timed out for '%s'", filename)
+            result = {
+                "filename": filename,
+                "markdown": None,
+                "title": None,
+                "error": f"Conversion timed out after {config.CONVERT_TIMEOUT}s",
+            }
+        except WorkerCrashedError:
+            log.error("Conversion worker crashed on '%s'", filename)
+            result = {
+                "filename": filename,
+                "markdown": None,
+                "title": None,
+                "error": "Conversion failed: the file could not be processed safely.",
+            }
         results.append(result)
 
     return results
@@ -78,7 +130,7 @@ async def convert_file(
 # Request model for URL conversion
 # ---------------------------------------------------------------------------
 class UrlRequest(BaseModel):
-    url: str
+    url: str = Field(max_length=2048)
 
 
 # ---------------------------------------------------------------------------
@@ -97,40 +149,25 @@ async def convert_url(
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
 
-    if x_llm_api_key:
-        md = get_custom_markitdown(
-            api_key=x_llm_api_key,
-            base_url=x_llm_base_url or "",
-            model=x_llm_model or "gpt-4o"
-        )
-    else:
-        md = get_markitdown()
+    llm = _llm_config(x_llm_api_key, x_llm_base_url, x_llm_model)
 
     try:
-        # Run convert_uri with a timeout to prevent hanging on slow URLs
-        result = await asyncio.wait_for(
-            asyncio.to_thread(md.convert_uri, url),
-            timeout=REQUEST_TIMEOUT,
-        )
-        return {
-            "url": url,
-            "markdown": result.markdown,
-            "title": result.title,
-            "error": None,
-        }
-    except TimeoutError:
+        async with CONVERT_SEMAPHORE:
+            return await run_in_worker(convert_url_task, url, llm, timeout=REQUEST_TIMEOUT)
+    except ConversionTimeoutError:
         return {
             "url": url,
             "markdown": None,
             "title": None,
             "error": f"Request timed out after {REQUEST_TIMEOUT}s",
         }
-    except Exception as e:
+    except WorkerCrashedError:
+        log.error("Conversion worker crashed on URL %s", url)
         return {
             "url": url,
             "markdown": None,
             "title": None,
-            "error": f"Conversion failed: {str(e)}",
+            "error": "Conversion failed: the document could not be processed safely.",
         }
 
 
@@ -138,12 +175,25 @@ async def convert_url(
 # Request/Response models for ZIP download
 # ---------------------------------------------------------------------------
 class DownloadZipItem(BaseModel):
-    filename: str
+    filename: str = Field(max_length=300)
     markdown: str
 
 
 class DownloadZipRequest(BaseModel):
-    files: list[DownloadZipItem]
+    files: list[DownloadZipItem] = Field(max_length=config.MAX_ZIP_ITEMS)
+
+
+def _unique_name(name: str, used: set[str]) -> str:
+    """a.md, a (2).md, a (3).md ... so no ZIP entry silently overwrites another."""
+    stem, dot, ext = name.rpartition(".")
+    if not dot:
+        stem, ext = name, ""
+    candidate, n = name, 1
+    while candidate.lower() in used:
+        n += 1
+        candidate = f"{stem} ({n}).{ext}" if ext else f"{stem} ({n})"
+    used.add(candidate.lower())
+    return candidate
 
 
 # ---------------------------------------------------------------------------
@@ -152,12 +202,18 @@ class DownloadZipRequest(BaseModel):
 @router.post("/convert/download-zip")
 async def convert_download_zip(request: DownloadZipRequest):
     """Download multiple converted files as a single ZIP archive."""
+    if not request.files:
+        raise HTTPException(status_code=400, detail="No files to download")
+    if sum(len(i.markdown) for i in request.files) > config.MAX_ZIP_TOTAL_CHARS:
+        raise HTTPException(status_code=413, detail="Content too large to archive")
+
     buf = io.BytesIO()
+    used: set[str] = set()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for item in request.files:
             safe_name = sanitize_filename(item.filename)
             md_name = safe_name.rsplit(".", 1)[0] + ".md" if "." in safe_name else safe_name + ".md"
-            zf.writestr(md_name, item.markdown)
+            zf.writestr(_unique_name(md_name, used), item.markdown)
 
     buf.seek(0)
     return StreamingResponse(
@@ -172,13 +228,25 @@ async def convert_download_zip(request: DownloadZipRequest):
 # ---------------------------------------------------------------------------
 @router.get("/health")
 async def health():
-    """Health check endpoint."""
-    md = get_markitdown()
-    ocr = get_ocr_status()
-    converters = [type(c.converter).__name__ for c in md._converters]
+    """Liveness check. Intentionally minimal."""
+    return {"status": "ok"}
+
+
+# ---------------------------------------------------------------------------
+# GET /api/info
+# ---------------------------------------------------------------------------
+@router.get("/info")
+async def info():
+    """Public capabilities and limits (no internal details)."""
     return {
-        "status": "ok",
-        "version": "0.1.0",
-        "converters": converters,
-        "ocr": ocr,
+        "version": config.APP_VERSION,
+        "limits": {
+            "max_file_size": config.MAX_FILE_SIZE,
+            "max_files_per_batch": config.MAX_FILES_PER_BATCH,
+            "max_request_bytes": config.MAX_REQUEST_BYTES,
+        },
+        "ocr": {
+            "server_enabled": get_ocr_status()["enabled"],
+            "user_key_supported": ocr_available(),
+        },
     }

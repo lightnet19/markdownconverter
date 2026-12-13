@@ -1,0 +1,6 @@
+# Review wajib dari pemilik repositori untuk seluruh berkas; aktifkan "Require review from Code Owners"
+# di branch protection.
+*                       @lightnet19
+/backend/security/      @lightnet19
+/.github/               @lightnet19
+/Dockerfile             @lightnet19

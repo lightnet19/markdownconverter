@@ -1,43 +1,54 @@
-# Deployment Guide (DEPLOYMENT.md)
+# Deployment
 
-This document provides steps to deploy **Markdown Converter** on hosting platforms like Render or generic VPS environments.
+## 1. Render (production: markitdown.my.id)
 
-## 1. Deploying on Render (Preferred)
+Render builds the [`Dockerfile`](../Dockerfile) from the Blueprint [`render.yaml`](../render.yaml) and deploys
+branch **`main`** automatically (`autoDeploy: true`). Other branches are not deployed.
 
-Render is the target cloud hosting provider. The repository includes a `render.yaml` configuration file describing the blueprint.
+1. Render dashboard → *New* → *Blueprint* → pick this repository (or, for the existing service, check
+   *Settings → Build & Deploy* matches `render.yaml`).
+2. `plan` and `region` are deliberately absent from `render.yaml`. Keep the values of the existing service
+   (or choose them when creating one) so applying the Blueprint cannot change billing.
+3. Set secrets in the dashboard (they use `sync: false`): `LLM_API_KEY` (only if server-side OCR is wanted) and
+   `METRICS_TOKEN` (only if `/metrics` should be scraped).
+4. Custom domain `markitdown.my.id`: add it under *Settings → Custom Domains* and create the DNS records Render shows.
+5. Health check path: `/api/health`.
 
-### Configuration (`render.yaml`)
-```yaml
-services:
-  - type: web
-    name: markdown-converter
-    env: python
-    buildCommand: "pip install -r backend/requirements.txt"
-    startCommand: "uvicorn backend.app:app --host 0.0.0.0 --port $PORT"
-    envVars:
-      - key: PYTHON_VERSION
-        value: 3.10.0
+Settings that matter on Render:
+
+| Variable | Value | Why |
+|---|---|---|
+| `TRUSTED_PROXY_HOPS` | `1` (`2` if Cloudflare is also in front) | Rate limiting uses the real client IP |
+| `CONVERT_WORKERS` | `1` on small plans | Each worker process uses about 170 MB RAM |
+| `ALLOWED_ORIGINS` | `https://markitdown.my.id` | CORS allowlist |
+| `CSP_ENFORCE` | `false` first, then `true` | Roll out CSP in report-only mode, check the browser console, then enforce |
+| `ENABLE_HSTS` | `true` once HTTPS works | |
+
+### Post-deploy smoke test
+
+After every deployment (and only once the new version is live), run from the repository root:
+
+```bash
+bash scripts/smoke_security.sh https://markitdown.my.id
 ```
 
-### Steps to Deploy:
-1. Connect your GitHub repository to Render.
-2. Render will automatically detect the `render.yaml` file.
-3. Configure the custom domain name to **`markitdown.my.id`** in the Render settings.
-4. Set up CNAME/A records on your DNS registrar pointing to Render's addresses.
+It needs `bash` and `curl` (Linux, macOS, WSL, or Git Bash on Windows). Each check prints `PASS` or `FAIL`; the exit code
+is 1 if anything failed (check with `echo $?`). All lines must be `PASS`. A `FAIL` on a traversal or SSRF line means the
+old, vulnerable version is still serving traffic (the deploy has not finished or the wrong branch was deployed).
+Do not run it against a version that predates the security fixes: its SSRF probes would make that server request
+internal addresses. To try it locally first: `docker compose up -d`, then `bash scripts/smoke_security.sh http://127.0.0.1:8000`.
 
----
+## 2. Docker / Compose
 
-## 2. Docker / Local Production Deployments
+```bash
+docker compose up --build -d                                      # production-like
+docker compose -f compose.yaml -f compose.dev.yaml up --build     # development (reload)
+```
 
-For self-hosting, use the provided Docker configuration.
+`compose.yaml` runs the container read-only with a tmpfs `/tmp`, dropped capabilities, `no-new-privileges`, 1 GB memory
+and 2 CPUs. Secrets (`LLM_API_KEY`) go in an env file passed with `--env-file`, never in the compose file.
+Build with OCR dependencies: `INSTALL_OCR: "true"` (build arg).
 
-### Steps:
-1. Build the docker image:
-   ```bash
-   docker-compose build
-   ```
-2. Start the container:
-   ```bash
-   docker-compose up -d
-   ```
-3. The application will be accessible at `http://localhost:8000`.
+## 3. Other hosts
+
+See [`DEPLOYMENT_VPS.md`](DEPLOYMENT_VPS.md).

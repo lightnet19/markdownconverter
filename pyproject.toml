@@ -54,3 +54,19 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = ["markitdown.*", "pdfplumber.*", "pypdfium2.*"]
 ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+markers = [
+    "network: requires outbound internet access",
+    "e2e: browser tests (need Playwright + Chromium)",
+]
+addopts = "-m 'not network and not e2e'"
+
+[tool.coverage.run]
+source = ["backend"]
+branch = false
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true

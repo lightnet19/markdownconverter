@@ -1,0 +1,5 @@
+# Optional OCR / user-LLM-key dependencies (installed with --build-arg INSTALL_OCR=true).
+-c requirements.txt
+markitdown-ocr>=0.1.0
+openai>=1.0
+PyMuPDF>=1.24

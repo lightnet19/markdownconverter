@@ -2,15 +2,19 @@ import io
 import logging
 import os
 import re
+import unicodedata
 from typing import TypedDict
-from urllib.parse import urlparse
 
 from markitdown import (
     FileConversionException,
     MarkItDown,
+    ResourceLimitExceeded,
     StreamInfo,
     UnsupportedFormatException,
 )
+
+from . import config
+from .security.url_guard import validate_public_url
 
 log = logging.getLogger("markitdown")
 
@@ -25,60 +29,31 @@ class ConversionResult(TypedDict):
 # ---------------------------------------------------------------------------
 # Configuration (from environment variables)
 # ---------------------------------------------------------------------------
-MAX_FILE_SIZE = int(os.getenv("MAX_FILE_SIZE", str(50 * 1024 * 1024)))  # 50 MB
-MAX_FILES_PER_BATCH = int(os.getenv("MAX_FILES_PER_BATCH", "10"))
+MAX_FILE_SIZE = config.MAX_FILE_SIZE
+MAX_FILES_PER_BATCH = config.MAX_FILES_PER_BATCH
 REQUEST_TIMEOUT = int(os.getenv("REQUEST_TIMEOUT", "30"))  # seconds
 
 
 # ---------------------------------------------------------------------------
-# URL validation (SSRF prevention)
+# URL validation (SSRF prevention) — see backend/security/url_guard.py
 # ---------------------------------------------------------------------------
-BLOCKED_HOSTS = (
-    "127.0.0.0/8",
-    "10.0.0.0/8",
-    "172.16.0.0/12",
-    "192.168.0.0/16",
-    "::1",
-)
-
-_INTERNAL_IP_PATTERN = re.compile(r"^(127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|::1$)")
-
-
 def validate_url(url: str) -> str:
-    """Validate and sanitize a URL. Returns the cleaned URL or raises ValueError."""
-    url = url.strip()
-    parsed = urlparse(url)
-
-    if not parsed.netloc:
-        raise ValueError("URL must have a valid host")
-
-    if parsed.scheme not in ("http", "https"):
-        raise ValueError("Only http and https URLs are allowed")
-
-    host = parsed.netloc.split(":")[0]  # strip port
-
-    # Block internal IPs
-    if _INTERNAL_IP_PATTERN.match(host):
-        raise ValueError(f"URL points to an internal/private host: {host}")
-
-    if host in ("localhost", "0.0.0.0"):
-        raise ValueError(f"URL points to localhost: {host}")
-
-    return url
+    """Validate a user-supplied URL. Returns the cleaned URL or raises ValueError."""
+    return validate_public_url(url)
 
 
 # ---------------------------------------------------------------------------
 # Filename sanitisation
 # ---------------------------------------------------------------------------
-def sanitize_filename(filename: str) -> str:
-    """Remove path separators and dangerous characters from a filename."""
-    # Normalise Windows backslash separators to forward slash first,
-    # so os.path.basename works correctly even on Linux.
-    name = filename.replace("\\", "/")
+def sanitize_filename(filename: str, max_len: int = 200) -> str:
+    """Strip path components, control/format characters and dot-only names."""
+    # Normalise Windows separators first so basename works on Linux too.
+    name = unicodedata.normalize("NFKC", filename).replace("\\", "/")
     name = os.path.basename(name)
-    # Strip null bytes and other dangerous chars
-    name = re.sub(r"[\x00-\x1f<>:\"/\\|?*]", "", name)
-    return name if name else "unnamed_file"
+    # Drop control (Cc) and format (Cf, e.g. RTL override) characters.
+    name = "".join(ch for ch in name if unicodedata.category(ch) not in ("Cc", "Cf"))
+    name = re.sub(r'[<>:"/\\|?*]', "", name).strip().strip(".")
+    return name[:max_len] or "unnamed_file"
 
 
 # ---------------------------------------------------------------------------
@@ -135,7 +110,7 @@ def _pdf_fallback_pdfplumber(file_bytes: bytes, filename: str) -> str | None:
             if title:
                 lines.append(f"# {title}\n")
 
-            for page_num, page in enumerate(pdf.pages, 1):
+            for page_num, page in enumerate(pdf.pages[: config.MAX_PDF_PAGES], 1):
                 text = page.extract_text()
                 if text and text.strip():
                     lines.append(f"\n<!-- Page {page_num} -->\n")
@@ -173,13 +148,20 @@ def _pdf_fallback_pypdfium2(file_bytes: bytes, filename: str) -> str | None:
 
         lines: list[str] = []
         doc = pdfium.PdfDocument(io.BytesIO(file_bytes))
-        for page_num in range(len(doc)):
-            page = doc[page_num]
-            text_page = page.get_textpage()
-            text = text_page.get_text_range()
-            if text and text.strip():
-                lines.append(f"\n<!-- Page {page_num + 1} -->\n")
-                lines.append(text.strip())
+        try:
+            for page_num in range(min(len(doc), config.MAX_PDF_PAGES)):
+                page = doc[page_num]
+                text_page = page.get_textpage()
+                try:
+                    text = text_page.get_text_range()
+                finally:
+                    text_page.close()
+                    page.close()
+                if text and text.strip():
+                    lines.append(f"\n<!-- Page {page_num + 1} -->\n")
+                    lines.append(text.strip())
+        finally:
+            doc.close()
 
         result = "\n".join(lines).strip()
         if result:
@@ -213,6 +195,10 @@ def _convert_pdf_with_fallbacks(file_bytes: bytes, filename: str) -> str | None:
 # ---------------------------------------------------------------------------
 # Safe conversion wrapper
 # ---------------------------------------------------------------------------
+# Extensions handled by markitdown's AudioConverter (speech-to-text via a third-party service).
+AUDIO_EXTENSIONS = frozenset({".wav", ".mp3", ".m4a", ".mp4"})
+
+
 def safe_convert(
     md: MarkItDown,
     file_bytes: bytes,
@@ -234,6 +220,15 @@ def safe_convert(
     if is_pdf and ext != ".pdf":
         ext = ".pdf"
         log.info("Detected PDF by magic bytes for '%s'", safe_name)
+
+    if ext in AUDIO_EXTENSIONS and not config.ENABLE_AUDIO:
+        return {
+            "filename": safe_name,
+            "markdown": None,
+            "title": None,
+            "error": "Audio transcription is disabled on this server (it would send the audio to a "
+            "third-party service).",
+        }
 
     try:
         stream = io.BytesIO(file_bytes)
@@ -257,6 +252,19 @@ def safe_convert(
             "title": None,
             "error": f"Unsupported format: '{ext or 'unknown'}'",
         }
+
+    except ResourceLimitExceeded as e:
+        # Deliberate safety limit (huge/zip-bomb-like input): never retry with other parsers.
+        log.warning("Resource limit hit for '%s': %s", safe_name, e)
+        return {
+            "filename": safe_name,
+            "markdown": None,
+            "title": None,
+            "error": "File is too large or complex to convert safely.",
+        }
+
+    except MemoryError:
+        raise
 
     except (FileConversionException, Exception) as primary_error:
         primary_msg = str(primary_error)
@@ -283,7 +291,7 @@ def safe_convert(
                     "error": (
                         "PDF conversion failed. The file may be encrypted, corrupted, "
                         "or image-only (scanned PDF without a text layer). "
-                        f"Details: {primary_msg}"
+                        "See server logs for details."
                     ),
                 }
 
@@ -292,5 +300,5 @@ def safe_convert(
             "filename": safe_name,
             "markdown": None,
             "title": None,
-            "error": f"Conversion failed: {primary_msg}",
+            "error": "Conversion failed. The file may be corrupted or malformed.",
         }

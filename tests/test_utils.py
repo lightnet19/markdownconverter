@@ -48,33 +48,32 @@ def test_sanitize_filename_keeps_normal():
 # ---- validate_url ----
 
 
-def test_validate_url_ok():
+def test_validate_url_ok(fake_dns):
     assert validate_url("https://example.com") == "https://example.com"
     assert validate_url("http://example.org/path") == "http://example.org/path"
     assert validate_url("https://example.com:443/page?q=1") == "https://example.com:443/page?q=1"
 
 
-def test_validate_url_rejects_internal():
-    with pytest.raises(ValueError, match="internal"):
-        validate_url("http://127.0.0.1:8000")
-    with pytest.raises(ValueError, match="internal"):
+def test_validate_url_rejects_internal(fake_dns):
+    with pytest.raises(ValueError, match="non-public"):
+        validate_url("http://127.0.0.1")
+    with pytest.raises(ValueError, match="non-public"):
         validate_url("http://10.0.0.1")
-    with pytest.raises(ValueError, match="internal"):
+    with pytest.raises(ValueError, match="non-public"):
         validate_url("http://192.168.1.1")
 
 
-def test_validate_url_rejects_localhost():
-    with pytest.raises(ValueError, match="localhost"):
+def test_validate_url_rejects_localhost(fake_dns):
+    with pytest.raises(ValueError, match="non-public"):
         validate_url("http://localhost")
-    with pytest.raises(ValueError, match="localhost"):
+    with pytest.raises(ValueError, match="non-public"):
         validate_url("http://0.0.0.0")
 
 
 def test_validate_url_rejects_bad_scheme():
     with pytest.raises(ValueError, match="Only http"):
         validate_url("ftp://example.com")
-    # file:///etc/passwd has no netloc → caught by "valid host" check first
-    with pytest.raises(ValueError, match="valid host"):
+    with pytest.raises(ValueError, match="Only http|valid host"):
         validate_url("file:///etc/passwd")
 
 

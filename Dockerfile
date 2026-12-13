@@ -1,49 +1,41 @@
+# syntax=docker/dockerfile:1.7
 # ===================================================================
-# MarkItDown Converter — Multi-stage Dockerfile
+# MarkItDown Converter - multi-stage production image
+#   docker build -t markitdown .                         # standard
+#   docker build --build-arg INSTALL_OCR=true -t markitdown-ocr .   # with LLM/OCR support
+# Base images are pinned by tag; Dependabot (docker ecosystem) proposes updates. To pin by digest:
+#   docker buildx imagetools inspect python:3.12-slim
 # ===================================================================
 
-# --- Builder stage ---
+# --- Builder: resolves and installs hash-locked dependencies into a venv ---
 FROM python:3.12-slim AS builder
+WORKDIR /build
+ARG INSTALL_OCR=false
+COPY backend/requirements.txt backend/requirements-ocr.txt ./
+RUN python -m venv /opt/venv \
+ && /opt/venv/bin/pip install --no-cache-dir --require-hashes -r requirements.txt \
+ && if [ "$INSTALL_OCR" = "true" ]; then \
+      /opt/venv/bin/pip install --no-cache-dir --require-hashes -r requirements-ocr.txt; \
+    fi
 
-WORKDIR /app
-
-# Install build dependencies if needed
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY backend/requirements.txt .
-RUN pip install --user --no-cache-dir -r requirements.txt
-
-# --- Runtime stage ---
+# --- Runtime ---
 FROM python:3.12-slim
-
-# Create non-root user
-RUN groupadd -r appuser && useradd -r -g appuser appuser
-
+RUN groupadd -r app && useradd -r -g app -d /app -s /usr/sbin/nologin app
+COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
+COPY --chown=app:app backend/ backend/
+COPY --chown=app:app frontend/ frontend/
 
-# Copy installed Python packages from builder
-COPY --from=builder /root/.local /home/appuser/.local
-
-# Copy application code
-COPY backend/ backend/
-COPY frontend/ frontend/
-
-# Ensure the non-root user owns the files
-RUN chown -R appuser:appuser /app
-
-# Set PATH so pip-installed binaries are found
-ENV PATH=/home/appuser/.local/bin:$PATH \
+ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
-
+    PYTHONUNBUFFERED=1 \
+    PORT=8000
+USER app
 EXPOSE 8000
 
-USER appuser
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["python", "-c", "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/api/health' % os.environ.get('PORT','8000'), timeout=3)"]
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')" || exit 1
-
-CMD ["uvicorn", "backend.app:app", "--host", "0.0.0.0", "--port", "8000"]
+# Client IPs come from X-Forwarded-For via backend/ratelimit.py (TRUSTED_PROXY_HOPS), not from
+# uvicorn's --proxy-headers, so the two mechanisms never disagree.
+CMD ["sh", "-c", "exec uvicorn backend.app:app --host 0.0.0.0 --port ${PORT} --no-access-log --timeout-keep-alive 5 --limit-concurrency 100"]

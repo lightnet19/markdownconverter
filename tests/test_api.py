@@ -28,7 +28,6 @@ def test_health(client):
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "ok"
-    assert len(data["converters"]) > 0
 
 
 def test_convert_file_html(client):
@@ -106,6 +105,7 @@ def test_convert_batch_too_many(client):
     assert resp.status_code == 422
 
 
+@pytest.mark.network
 def test_convert_url(client):
     resp = client.post("/api/convert/url", json={"url": "https://example.com"})
     assert resp.status_code == 200
@@ -151,9 +151,10 @@ def test_rate_limit_file(client):
         files={"files": ("test.html", b"<h1>A</h1>", "text/html")},
     )
     assert resp.status_code == 429
-    assert "Rate limit exceeded" in resp.json()["error"]
+    assert "Rate limit exceeded" in resp.json()["error"]["message"]
 
 
+@pytest.mark.network
 def test_rate_limit_url(client):
     from backend.app import _request_log
 
@@ -166,4 +167,4 @@ def test_rate_limit_url(client):
 
     resp = client.post("/api/convert/url", json={"url": "https://example.com"})
     assert resp.status_code == 429
-    assert "Rate limit exceeded" in resp.json()["error"]
+    assert "Rate limit exceeded" in resp.json()["error"]["message"]

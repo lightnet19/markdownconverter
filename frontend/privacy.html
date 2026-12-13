@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy &amp; Data Handling · Markdown Converter</title>
+  <meta name="description" content="What Markdown Converter does and does not do with your files, URLs, API keys and browser storage." />
+  <link rel="canonical" href="https://markitdown.my.id/privacy.html" />
+  <link rel="icon" type="image/svg+xml" href="/img/favicon.svg" />
+  <link rel="stylesheet" href="/css/fonts.css" />
+  <link rel="stylesheet" href="/css/legal.css" />
+</head>
+<body>
+<main>
+  <a class="back" href="/">← Markdown Converter</a>
+  <nav class="lang" aria-label="Language"><a href="#en" hreflang="en">English</a><a href="#id" hreflang="id">Bahasa Indonesia</a></nav>
+
+  <section id="en" lang="en">
+    <h1>Privacy &amp; data handling</h1>
+    <p class="muted">Last updated: 2026-12. This page describes how the software in this repository behaves. If you
+      self-host it, your operator's configuration applies instead.</p>
+
+    <h2>Your files</h2>
+    <ul>
+      <li>An uploaded file is read into server memory, converted to Markdown, and the result is returned to your browser. The
+        server does not keep your file or the result after the request ends and has no user accounts or database.</li>
+      <li>Large uploads (above roughly 1 MB) may be buffered briefly in a temporary file on the server's disk while the request is
+        being received; that file is deleted when the request finishes.</li>
+      <li>Conversion runs in short-lived worker processes with a time limit. If a file takes too long, the worker is killed.</li>
+    </ul>
+
+    <h2>Web page (URL) conversion</h2>
+    <p>The server downloads the page you name and converts it. Addresses that point to internal or private networks are
+      refused. For YouTube links the converter may also fetch the video's transcript from YouTube.</p>
+
+    <h2>Third parties</h2>
+    <table>
+      <thead><tr><th>Who</th><th>When</th><th>What is sent</th></tr></thead>
+      <tbody>
+        <tr><td>LLM provider you choose</td><td>Only if you enter your own API key under “Advanced Options (OCR &amp; LLM)”</td>
+          <td>Image content or pages that need OCR/description, using your key. The key is sent with each request, used for that
+            request and never stored or logged by the server.</td></tr>
+        <tr><td>Speech recognition (Google)</td><td>Audio transcription is <strong>disabled by default</strong>. A self-hosting operator can enable it with <code>ENABLE_AUDIO=true</code></td>
+          <td>Audio is sent to Google's speech service by the underlying library.</td></tr>
+        <tr><td>Hosting provider</td><td>Always</td><td>The hosting platform necessarily handles your request (IP address, request metadata). See its privacy policy.</td></tr>
+      </tbody>
+    </table>
+    <p>The site loads no analytics, advertising or tracking scripts, and fonts are served from this site (no Google Fonts).</p>
+
+    <h2>Server logs</h2>
+    <p>The application writes one log line per request containing: time, HTTP method, route, status, duration, request size and a
+      random request ID. It does <strong>not</strong> log document content, file names, query strings, IP addresses or
+      <code>X-LLM-*</code> headers. How long logs are kept is controlled by the hosting platform's log retention settings.</p>
+
+    <h2>Your browser</h2>
+    <ul>
+      <li><code>localStorage</code>: conversion history (including the converted text), theme and language. It never leaves your
+        browser. Use “Clear All” in the History panel to remove it.</li>
+      <li><code>sessionStorage</code>: your LLM API key, until you close the tab. It is kept in <code>localStorage</code> only if
+        you tick “Remember on this device”; the “Clear” button removes it either way.</li>
+    </ul>
+
+    <h2>Contact</h2>
+    <p>Questions or privacy requests: open an issue at
+      <a href="https://github.com/lightnet19/markdownconverter/issues">github.com/lightnet19/markdownconverter</a>.
+      Security issues: see <a href="/.well-known/security.txt">security.txt</a>.</p>
+  </section>
+
+  <section id="id" lang="id">
+    <h1>Privasi &amp; penanganan data</h1>
+    <p class="muted">Pembaruan terakhir: 2026-12. Halaman ini menjelaskan perilaku perangkat lunak di repositori ini. Jika Anda
+      memasangnya sendiri (self-host), konfigurasi operator Anda yang berlaku.</p>
+
+    <h2>Berkas Anda</h2>
+    <ul>
+      <li>Berkas yang diunggah dibaca ke memori server, dikonversi ke Markdown, lalu hasilnya dikirim kembali ke peramban Anda.
+        Server tidak menyimpan berkas maupun hasilnya setelah permintaan selesai, dan tidak memiliki akun pengguna atau basis data.</li>
+      <li>Unggahan besar (di atas sekitar 1 MB) dapat ditampung sebentar di berkas sementara pada disk server selama permintaan
+        diterima; berkas itu dihapus saat permintaan selesai.</li>
+      <li>Konversi berjalan di proses pekerja berumur pendek dengan batas waktu. Bila terlalu lama, proses dihentikan.</li>
+    </ul>
+
+    <h2>Konversi halaman web (URL)</h2>
+    <p>Server mengunduh halaman yang Anda sebutkan lalu mengonversinya. Alamat yang mengarah ke jaringan internal atau privat
+      ditolak. Untuk tautan YouTube, konverter juga dapat mengambil transkrip video dari YouTube.</p>
+
+    <h2>Pihak ketiga</h2>
+    <table>
+      <thead><tr><th>Pihak</th><th>Kapan</th><th>Yang dikirim</th></tr></thead>
+      <tbody>
+        <tr><td>Penyedia LLM pilihan Anda</td><td>Hanya jika Anda memasukkan API key sendiri di “Advanced Options (OCR &amp; LLM)”</td>
+          <td>Isi gambar atau halaman yang memerlukan OCR/deskripsi, memakai key Anda. Key dikirim pada tiap permintaan, dipakai untuk
+            permintaan itu saja, dan tidak disimpan atau dicatat oleh server.</td></tr>
+        <tr><td>Pengenalan suara (Google)</td><td>Transkripsi audio <strong>nonaktif secara default</strong>. Operator self-host dapat mengaktifkannya dengan <code>ENABLE_AUDIO=true</code></td>
+          <td>Audio dikirim ke layanan suara Google oleh pustaka yang dipakai.</td></tr>
+        <tr><td>Penyedia hosting</td><td>Selalu</td><td>Platform hosting pasti memproses permintaan Anda (alamat IP, metadata permintaan). Lihat kebijakan privasinya.</td></tr>
+      </tbody>
+    </table>
+    <p>Situs ini tidak memuat skrip analitik, iklan, atau pelacak, dan font disajikan dari situs ini sendiri (bukan Google Fonts).</p>
+
+    <h2>Log server</h2>
+    <p>Aplikasi menulis satu baris log per permintaan berisi: waktu, metode HTTP, rute, status, durasi, ukuran permintaan, dan ID
+      permintaan acak. Aplikasi <strong>tidak</strong> mencatat isi dokumen, nama berkas, query string, alamat IP, atau header
+      <code>X-LLM-*</code>. Lama penyimpanan log ditentukan oleh pengaturan retensi log platform hosting.</p>
+
+    <h2>Peramban Anda</h2>
+    <ul>
+      <li><code>localStorage</code>: riwayat konversi (termasuk teks hasil), tema, dan bahasa. Data ini tidak meninggalkan
+        peramban Anda. Gunakan “Hapus Semua” di panel Riwayat untuk menghapusnya.</li>
+      <li><code>sessionStorage</code>: API key LLM Anda, hingga tab ditutup. Key disimpan di <code>localStorage</code> hanya jika
+        Anda mencentang “Ingat di perangkat ini”; tombol “Hapus” menghapusnya dalam kedua kasus.</li>
+    </ul>
+
+    <h2>Kontak</h2>
+    <p>Pertanyaan atau permintaan terkait privasi: buka isu di
+      <a href="https://github.com/lightnet19/markdownconverter/issues">github.com/lightnet19/markdownconverter</a>.
+      Masalah keamanan: lihat <a href="/.well-known/security.txt">security.txt</a>.</p>
+  </section>
+</main>
+</body>
+</html>

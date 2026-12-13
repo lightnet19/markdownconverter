@@ -1,36 +1,35 @@
-# Testing & Verification Documentation (TESTING.md)
+# Testing
 
-This document describes the test suite structure and instructions for verifying **Markdown Converter**.
+Python 3.12. Install the locked dev dependencies once:
 
-## 1. Backend Testing
-
-The backend is tested using `pytest`. The test files are located in the `tests/` directory:
-- `tests/test_api.py`: Integrations tests for FastAPI routes (conversions, rate limits, root file serving).
-- `tests/test_utils.py`: Unit tests for helper functions and document processing checks.
-
-### Running Pytest
-To execute the tests, ensure your virtual environment is active and run:
 ```bash
-.venv\Scripts\python -m pytest tests/
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install --require-hashes -r backend/requirements-dev.txt
 ```
 
-### Coverage Areas
-- **File Upload Endpoint (`/api/convert/file`)**: Tests successful conversions, error handling, rate limits, and batch uploads.
-- **URL Endpoint (`/api/convert/url`)**: Verifies HTML-to-Markdown parsing, request timeouts, and error handling for bad urls.
-- **Root SEO endpoints**: Verifies `/robots.txt`, `/sitemap.xml`, `/llms.txt`, and `/ai.txt` are served with status `200` and correct MIME types.
+## Layout
 
----
+| Path | Purpose |
+|---|---|
+| `tests/test_api.py`, `test_utils.py`, `test_units.py` | API and unit tests |
+| `tests/test_security.py` | Regression tests for traversal, SSRF, headers, LLM config |
+| `tests/test_phase2.py` | Limits, worker pool, rate limiting |
+| `tests/test_url_local.py` | URL conversion against a local server (no internet) |
+| `tests/test_frontend_static.py` | i18n key coverage, no third-party scripts, vendor hashes, JS syntax |
+| `tests/test_phase5.py` | Observability, audio policy, assets, deployment files |
+| `tests/e2e/` | Playwright (Chromium): XSS, CSP, keyboard, RTL, history, axe accessibility |
 
-## 2. Frontend & SEO Testing
+## Commands
 
-### Dynamic HTML Lang Check
-Verify that switching the UI language selector updates `<html lang="...">` dynamically:
-- Select "English" -> HTML lang should be `en`
-- Select "Indonesia" -> HTML lang should be `id`
-- Select "日本語" -> HTML lang should be `ja`
+```bash
+pytest tests -q                                   # default: excludes network and e2e markers
+pytest tests --cov=backend --cov-report=term-missing   # gate: 85% minimum
+pytest tests/e2e -m e2e                           # browser tests (starts the app itself)
+pytest -m network                                 # tests that need internet
+ruff format --check backend tests && ruff check backend tests && mypy backend
+bash scripts/check_js.sh                          # node --check on frontend/js/*.js
+```
 
-### Crawler Asset Verification
-Perform the following checks locally or post-deployment:
-1. View `/robots.txt` in your browser. Confirm it lists standard search bots and AI bots.
-2. View `/sitemap.xml` and verify all URLs are absolute and match the deployment domain `markitdown.my.id`.
-3. Verify `/llms.txt` and `/ai.txt` return structured text payloads without 404 errors.
+Set `E2E_CHROMIUM=/path/to/chromium` if Playwright's own browser is not installed. Never skip or loosen a failing test to
+get CI green; fix the cause. After deploying, run `scripts/smoke_security.sh <base-url>`.

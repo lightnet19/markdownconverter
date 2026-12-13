@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD)
 
 ## 1. Introduction & Objectives
-Markdown Converter is a free, web-based tool designed to convert files of various formats (PDF, DOCX, PPTX, XLSX, HTML, EPUB, images, and audio) into clean, standard Markdown (.md). 
+Markdown Converter is a free, web-based tool designed to convert files of various formats (PDF, DOCX, PPTX, XLSX, HTML, EPUB and images) into clean, standard Markdown (.md). 
 
 The goal is to provide a fast, secure, registration-free conversion platform with an excellent user experience and maximum discoverability for search engines and AI engines.
 

@@ -1,0 +1,20 @@
+# Install once with: pip install pre-commit && pre-commit install
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.10
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: end-of-file-fixer
+        exclude: ^frontend/vendor/
+      - id: trailing-whitespace
+        exclude: ^frontend/vendor/
+      - id: check-yaml
+      - id: check-added-large-files
+        args: [--maxkb=700]
+        exclude: ^(frontend/img/|tests/test_files/)
+      - id: detect-private-key

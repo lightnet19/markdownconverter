@@ -1,6 +1,6 @@
 # Markdown Converter
 
-> A free web application that converts documents (PDF, DOCX, PPTX, XLSX, HTML, EPUB, images, audio) into clean Markdown text. Built on Microsoft's markitdown library.
+> A free web application that converts documents (PDF, DOCX, PPTX, XLSX, HTML, EPUB, images) into clean Markdown text. Built on Microsoft's markitdown library.
 
 ## What it does
 
@@ -8,7 +8,7 @@ Accepts file uploads or URLs and converts them to Markdown (.md) format using Mi
 
 ## Supported formats
 
-PDF, DOCX, PPTX, XLSX, XLS, HTML, HTM, URL (web page), CSV, EPUB, TXT, JSON, XML, JPG, PNG, WAV, MP3, ZIP, MSG, RSS, MD
+PDF, DOCX, PPTX, XLSX, XLS, HTML, HTM, URL (web page), CSV, EPUB, TXT, JSON, XML, JPG, PNG, ZIP, MSG, RSS, MD
 
 ## Key features
 
@@ -16,7 +16,7 @@ PDF, DOCX, PPTX, XLSX, XLS, HTML, HTM, URL (web page), CSV, EPUB, TXT, JSON, XML
 - Batch conversion: up to 10 files, 50MB each
 - Real-time Markdown preview editor
 - Download as .md or batch ZIP
-- Privacy-first: files never stored on server
+- Privacy-conscious: files are not retained on the server after conversion; no analytics or trackers
 - Multi-language: English, Indonesian, Japanese, Arabic, Chinese
 - Optional LLM-powered OCR
 
@@ -28,4 +28,4 @@ PDF, DOCX, PPTX, XLSX, XLS, HTML, HTM, URL (web page), CSV, EPUB, TXT, JSON, XML
 
 ## Privacy policy summary
 
-All file processing is in-memory. No files are written to disk or retained. Data is immediately discarded after conversion.
+Files are processed in server memory and discarded when the request ends; uploads larger than about 1 MB may be buffered briefly in a temporary file that is deleted at the end of the request. There are no accounts and no database. Conversion history stays in the user's browser (localStorage). Audio transcription is disabled by default because it would send audio to a third-party service. If a user supplies their own LLM API key, content needing OCR is sent to that provider. Full policy: https://markitdown.my.id/privacy.html
