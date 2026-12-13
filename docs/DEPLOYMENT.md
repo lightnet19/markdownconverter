@@ -24,7 +24,19 @@ Settings that matter on Render:
 | `CSP_ENFORCE` | `false` first, then `true` | Roll out CSP in report-only mode, check the browser console, then enforce |
 | `ENABLE_HSTS` | `true` once HTTPS works | |
 
-After every deployment run `scripts/smoke_security.sh https://markitdown.my.id`.
+### Post-deploy smoke test
+
+After every deployment (and only once the new version is live), run from the repository root:
+
+```bash
+bash scripts/smoke_security.sh https://markitdown.my.id
+```
+
+It needs `bash` and `curl` (Linux, macOS, WSL, or Git Bash on Windows). Each check prints `PASS` or `FAIL`; the exit code
+is 1 if anything failed (check with `echo $?`). All lines must be `PASS`. A `FAIL` on a traversal or SSRF line means the
+old, vulnerable version is still serving traffic (the deploy has not finished or the wrong branch was deployed).
+Do not run it against a version that predates the security fixes: its SSRF probes would make that server request
+internal addresses. To try it locally first: `docker compose up -d`, then `bash scripts/smoke_security.sh http://127.0.0.1:8000`.
 
 ## 2. Docker / Compose
 

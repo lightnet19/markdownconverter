@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Smoke test for Phase 0 security fixes.
-# Usage: scripts/smoke_security.sh https://your-domain   (or http://127.0.0.1:8000)
+# Usage: bash scripts/smoke_security.sh https://your-domain   (or http://127.0.0.1:8000)
+# Needs bash and curl (Linux, macOS, WSL, or Git Bash on Windows). Prints PASS/FAIL per check and
+# exits 1 if any check fails.
+# Run it only AFTER the fixed version is deployed: against a vulnerable version, the SSRF probes
+# below would make that server request internal addresses.
 set -uo pipefail
 BASE="${1:?usage: $0 <base-url>}"
 fail=0

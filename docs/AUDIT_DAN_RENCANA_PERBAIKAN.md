@@ -35,7 +35,6 @@
 7. [Jadwal, Estimasi Upaya & Dependensi](#7-jadwal-estimasi-upaya--dependensi)
 8. [Matriks Ketertelusuran Temuan → Tugas](#8-matriks-ketertelusuran-temuan--tugas)
 9. [Definition of Done, Risiko & Rollback](#9-definition-of-done-risiko--rollback)
-10. [Lampiran: Skrip Reproduksi](#10-lampiran-skrip-reproduksi)
 
 ---
 
@@ -631,7 +630,7 @@ Solusi permanen berbasis *process pool* dikerjakan di F2-01.
 **KP:** Workflow `Test` hijau di PR Fase 0, baik job `lint` maupun `test`.
 
 #### F0-07 · Rilis & verifikasi produksi
-1. Gabungkan PR Fase 0, deploy ke Render, lalu jalankan skrip `scripts/smoke_security.sh` (Lampiran 10.2) terhadap domain produksi.
+1. Gabungkan PR Fase 0, deploy ke Render, lalu jalankan skrip `scripts/smoke_security.sh` terhadap domain produksi (lihat `docs/DEPLOYMENT.md`).
 2. **Rotasi secret:** karena SEC-01 memungkinkan pembacaan berkas, anggap semua secret yang pernah ada di berkas/volume container produksi bocor. Rotasi `LLM_API_KEY` server (bila pernah diisi) dan periksa log akses Render untuk pola `%2e%2e`/`..%2f` sejak deploy pertama.
 
 **KP:** Smoke test lulus di produksi dan catatan insiden (tanggal, jendela paparan, tindakan) dicatat di `docs/security/INCIDENT-2026-12.md`.
@@ -1233,82 +1232,3 @@ SEC-04 (Tinggi) dimasukkan ke Fase 0 bersama temuan Kritis karena dapat dirangka
 - Setiap fase digabung sebagai PR tunggal (*squash*) sehingga rollback cukup `git revert <sha>` + redeploy.
 - Perubahan perilaku yang berisiko (CSP enforce, allowlist LLM, batas ukuran baru) diberi *feature flag* env (`CSP_ENFORCE`, `LLM_ALLOWLIST_ENFORCE`, dsb.) agar dapat dimatikan tanpa redeploy kode.
 - **Fase 0 tidak boleh di-rollback** ke versi rentan. Bila hotfix bermasalah, perbaikan harus *forward-fix*.
-
----
-
-## 10. Lampiran: Skrip Reproduksi
-
-### 10.1 Reproduksi lokal temuan kritis
-```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -r backend/requirements-dev.txt
-LLM_API_KEY=sk-DUMMY uvicorn backend.app:app --port 8765 &
-
-# SEC-01: path traversal
-curl -s --path-as-is "http://127.0.0.1:8765/%2e%2e/%2e%2e/%2e%2e/%2e%2e/etc/passwd" | head -1
-curl -s --path-as-is "http://127.0.0.1:8765/%2e%2e/backend/app.py" | head -1
-
-# SEC-02: SSRF (server memanggil dirinya sendiri)
-curl -s -X POST http://127.0.0.1:8765/api/convert/url \
-  -H 'Content-Type: application/json' \
-  -d '{"url":"http://user@127.0.0.1:8765/api/health"}' | head -c 200
-
-# REL-01: event loop terblokir
-python - <<'EOF'
-rows = "\n".join(f"{i}," + ",".join(["abcdef"] * 20) for i in range(300000))
-open("big.csv", "w").write(rows)
-EOF
-curl -s -o /dev/null -F files=@big.csv http://127.0.0.1:8765/api/convert/file &
-sleep 0.4; time curl -s -o /dev/null http://127.0.0.1:8765/api/health   # ≫ 1 detik
-
-# SEC-06: CORS
-curl -s -i -X OPTIONS http://127.0.0.1:8765/api/convert/file \
-  -H 'Origin: https://evil.com' -H 'Access-Control-Request-Method: POST' | grep -i access-control
-```
-
-### 10.2 `scripts/smoke_security.sh` (untuk dibuat di F0-07)
-```bash
-#!/usr/bin/env bash
-# Pemakaian: scripts/smoke_security.sh https://markitdown.my.id
-set -euo pipefail
-BASE="${1:?base url}"
-fail=0
-check() { # deskripsi, perintah yang harus bernilai benar
-  if eval "$2"; then echo "PASS  $1"; else echo "FAIL  $1"; fail=1; fi
-}
-code() { curl -s -o /dev/null -w '%{http_code}' --path-as-is "$@"; }
-
-check "traversal %2e%2e"   '[ "$(code "$BASE/%2e%2e/%2e%2e/etc/passwd")" = 404 ]'
-check "traversal ..%2f"    '[ "$(code "$BASE/..%2f..%2fetc%2fpasswd")" = 404 ]'
-check "api 404"            '[ "$(code "$BASE/api/does-not-exist")" = 404 ]'
-for u in "http://user@127.0.0.1/" "http://0/" "http://169.254.169.254/" "http://[::1]/" "http://2130706433/"; do
-  check "ssrf $u" '[ "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$BASE/api/convert/url" -H "Content-Type: application/json" -d "{\"url\":\"$u\"}")" = 422 ]'
-done
-check "llm base url"       '[ "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$BASE/api/convert/url" -H "Content-Type: application/json" -H "X-LLM-API-Key: sk-test12345" -H "X-LLM-Base-URL: http://169.254.169.254/" -d "{\"url\":\"https://example.com\"}")" = 422 ]'
-check "csp header"         'curl -sI "$BASE/" | grep -qi "^content-security-policy:"'
-check "nosniff header"     'curl -sI "$BASE/" | grep -qi "^x-content-type-options: nosniff"'
-check "cors evil origin"   '! curl -s -i -X OPTIONS "$BASE/api/convert/file" -H "Origin: https://evil.com" -H "Access-Control-Request-Method: POST" | grep -qi "access-control-allow-origin: https://evil.com"'
-check "docs disabled"      '[ "$(code "$BASE/docs")" = 404 ]'
-exit $fail
-```
-
-### 10.3 Hasil alat analisis statis (commit `f41ab9f`)
-```
-$ ruff format --check backend/ tests/
-3 files would be reformatted, 7 files already formatted
-
-$ ruff check backend/ tests/ --output-format concise
-backend/deps.py:91:1: W293 [*] Blank line contains whitespace
-backend/routers/convert.py:1:1: I001 [*] Import block is un-sorted or un-formatted
-backend/routers/convert.py:49:1: W293 [*] Blank line contains whitespace
-Found 3 errors.
-
-$ mypy backend/ --ignore-missing-imports
-backend/deps.py:87: error: Incompatible types in assignment (expression has type "str", target has type "bool")  [assignment]
-backend/deps.py:92: error: Argument 1 to "MarkItDown" has incompatible type "**dict[str, bool]"; expected "ArchiveLimits | None"  [arg-type]
-backend/deps.py:92: error: Argument 1 to "MarkItDown" has incompatible type "**dict[str, bool]"; expected "PdfLimits | None"  [arg-type]
-Found 3 errors in 1 file (checked 6 source files)
-
-$ pytest tests/ -q
-1 failed, 28 passed   # gagal: test_convert_url (akses jaringan diblokir di lingkungan audit)
-```
