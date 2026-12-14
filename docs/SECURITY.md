@@ -22,6 +22,7 @@ URL and the content behind it, every request header. Main threats and the contro
 | Event-loop starvation | Conversion off the loop in worker processes |
 | Secret leakage | Keys in `sessionStorage` by default; never logged or stored server-side; logs exclude content, names, IPs |
 | Incident response | [`RUNBOOK_ROTASI_SECRET_DAN_LOG.md`](RUNBOOK_ROTASI_SECRET_DAN_LOG.md): secret rotation and log review after SEC-01/SEC-02 |
+| Incident record | [`security/INCIDENT-2026-12.md`](security/INCIDENT-2026-12.md): draft record of SEC-01/SEC-02 (facts proven so far; owner-only fields marked) |
 | Supply chain | Hash-locked requirements, Dependabot, `pip-audit`, `bandit`, gitleaks (full git history) and Trivy (config + built image) in CI, vendored JS with recorded hashes |
 | Third-party data flows | Audio transcription off by default; see [privacy page](../frontend/privacy.html) |
 
