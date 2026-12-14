@@ -1,6 +1,7 @@
 # Insiden: path traversal dan SSRF (SEC-01, SEC-02)
 
-> **Status: DRAFT.** Berkas ini baru memuat fakta yang sudah terbukti. Setiap tanda `⚠ ISI` adalah fakta yang hanya
+> **Status: DRAFT (diperbarui 2026-12-14).** Berkas ini baru memuat fakta yang sudah terbukti atau yang dinyatakan pemilik
+> layanan (ditandai "keterangan pemilik", tidak saya verifikasi sendiri). Setiap tanda `⚠ ISI` adalah fakta yang hanya
 > pemilik layanan yang tahu (akses dashboard Render, penyedia LLM, Cloudflare). Jangan mengisinya dengan perkiraan, dan
 > jangan menulis nilai secret di berkas ini. Panduan pengisian: [`../RUNBOOK_ROTASI_SECRET_DAN_LOG.md`](../RUNBOOK_ROTASI_SECRET_DAN_LOG.md).
 
@@ -27,12 +28,17 @@ log Cloudflare, dan hasilnya belum diisi (bagian 4).
 | ⚠ ISI | Perbaikan Fase 0 (PR #1) ter-merge ke `main` | GitHub |
 | ⚠ ISI | Deploy Render pertama yang memuat perbaikan, status *Live* (akhir jendela paparan) | Render → Events/Deploys |
 | 2026-12-13 04:48:37–38 | Lima permintaan `GET` ke rute statis dengan hasil 404, berselang sekitar 90 ms: pola pemindai otomatis. Path tidak tercatat (disengaja) | Log Render versi baru |
-| 2026-12-13 05:03 dan 05:26 | Dua kali *shutdown* lalu *start* ulang proses | Log Render versi baru |
+| 2026-12-13 05:03 dan 05:26 | Dua kali *shutdown* lalu *start* ulang proses. Keduanya persis 15 menit setelah permintaan terakhir (04:48:38 → 05:03:38; 05:11:01 → 05:26:01): *spin down* karena idle, bukan deploy atau gangguan | Log Render versi baru |
+| 2026-12-13 17:24, 19:56, 23:13 | Tiga *shutdown* lagi dengan pola yang sama: tiap siklus hidup ±14 menit 45 detik setelah start, lalu mati karena idle. Start berikutnya pukul 19:42, 22:58, dan 23:54 | Log Render versi baru |
+| ±2026-12-13 | API key Render pemilik tertempel di percakapan sesi ini. Dicabut oleh pemilik (keterangan pemilik; tanggal pencabutan: ⚠ ISI) | Percakapan sesi; Render → Account Settings → API Keys |
 | 2026-12-13 ±05:34 | Smoke test dari lingkungan audit terhadap produksi: 14 `PASS`, 1 `WARN`, 0 `FAIL` | Hasil skrip dan log Render |
 | ⚠ ISI | Smoke test dari komputer pemilik layanan: 14 `PASS`, 1 `WARN`, kode keluar 0 | Hasil yang ditempel pemilik |
 
-⚠ Penyebab restart 05:03 dan 05:26 belum dikonfirmasi: ⚠ ISI (deploy sendiri / perubahan environment / lainnya, lihat
-Render → Events).
+Restart 05:03 dan 05:26 (dan lima *shutdown* sesudahnya) dijelaskan oleh *spin down* karena idle pada layanan Render paket
+gratis: layanan mati setelah 15 menit tanpa permintaan dan dibangunkan oleh permintaan berikutnya. Paket layanan adalah
+paket gratis menurut keterangan pemilik; pola 15 menit persis di log sejalan dengan itu. Konfirmasi di Render → Settings →
+Instance Type: ⚠ ISI. Permintaan yang membangunkan layanan tidak tampak di log karena `/api/health` sengaja tidak dicatat
+di access log, atau karena potongan log yang dibagikan sudah disaring. Penyebab pastinya tidak diketahui.
 
 ## 3. Bukti perbaikan live
 
@@ -60,11 +66,15 @@ Penolakan oleh aplikasi untuk alamat desimal hanya teruji di CI dan lokal, bukan
 
 - Sumber yang diperiksa: ⚠ ISI (Render / Cloudflare)
 - Rentang waktu: ⚠ ISI (dari – sampai)
-- Masa simpan yang terlihat: ⚠ ISI
+- Masa simpan yang terlihat: **maksimal 7 hari** di Render (paket gratis; keterangan pemilik). Cloudflare: ⚠ ISI
 - Log versi lama diekspor ke penyimpanan aman? ⚠ ISI (ya / tidak, bila ya: hash `sha256sum`)
 - Pola yang dicari: `%2e%2e`, `..%2f`, `..%5c`, `/proc/`, `etc/passwd`, `.env`, `app.py`, dan lonjakan `POST /api/convert/url`
 - Temuan: ⚠ ISI (jumlah hit, IP, rentang waktu, status) atau "tidak ada"
-- Batas kesimpulan: ⚠ ISI (mis. "log sebelum <tanggal> sudah terhapus")
+- Batas kesimpulan: log Render yang bisa diambil hanya 7 hari ke belakang dari saat pengambilan. **Paparan sebelum awal
+  jendela itu tidak bisa diperiksa dari Render**, jadi bagian ini tidak akan pernah bisa menyatakan "tidak ada
+  eksploitasi" untuk periode sebelumnya. Dengan pemeriksaan yang dikerjakan pada 2026-12-14, jendelanya paling awal
+  sekitar 2026-12-07. Apakah itu mencakup periode versi rentan bergantung pada tanggal deploy pertama dan deploy
+  perbaikan (bagian 2): ⚠ ISI. Cloudflare mungkin menyimpan lebih lama, tergantung paket: ⚠ ISI.
 
 Aturan membaca hasil (dari runbook, bagian 3.4): satu hit berpola traversal pada versi lama dianggap *kemungkinan
 berhasil*, karena rute lama menjawab 200 dengan `index.html` untuk path yang tidak ada dan log uvicorn tidak mencatat
@@ -83,6 +93,7 @@ Pemeriksaan log tidak mengubah keputusan rotasi: semua isi environment container
 | `METRICS_TOKEN` | ⚠ ISI | ⚠ ISI | ⚠ ISI | tidak berlaku |
 | Variabel lain yang tidak ada di `render.yaml` | ⚠ ISI | ⚠ ISI | ⚠ ISI | ⚠ ISI |
 | Deploy hook URL | ⚠ ISI | ⚠ ISI | ⚠ ISI | tidak berlaku |
+| API key Render milik pemilik (tertempel di percakapan sesi ini; nilainya tidak disimpan dalam berkas) | ya, di akun | tidak berlaku | dicabut (keterangan pemilik) tanggal ⚠ ISI | key ini bisa membaca semua environment variable di akun: periksa apakah ada permintaan API tak dikenal di Render ⚠ ISI |
 | Secret di Environment Group / Secret Files | ⚠ ISI | ⚠ ISI | ⚠ ISI | ⚠ ISI |
 
 Pemeriksaan akun: 2FA aktif di Render, GitHub, dan Cloudflare: ⚠ ISI. Audit log GitHub dan *Team members* Render tanpa
@@ -110,10 +121,11 @@ di CI, dan skrip smoke test.
 
 Menunggu pemilik layanan:
 
-- [ ] Ekspor log lama Render dan Cloudflare, lalu isi bagian 4
+- [ ] Ambil log yang masih ada (Render maksimal 7 hari; Cloudflare sesuai paket), lalu isi bagian 4
 - [ ] Rotasi secret, lalu isi bagian 5
 - [ ] Set `CONVERT_WORKERS=1` di Render (log produksi menunjukkan 2 worker) dan cek `TRUSTED_PROXY_HOPS=1`
-- [ ] Selidiki restart 05:03 dan 05:26 (bagian 2)
+- [x] Restart 05:03 dan 05:26: dijelaskan (*spin down* idle, bagian 2)
+- [x] API key Render yang tertempel di percakapan: dicabut (keterangan pemilik)
 - [ ] GitHub: *private vulnerability reporting*, *secret scanning*, *Dependabot alerts*, branch protection `main`
 - [ ] Set `CSP_ENFORCE=true` setelah beberapa hari tanpa laporan pelanggaran CSP
 - [ ] Hapus branch `claude/...` yang sudah ter-merge
